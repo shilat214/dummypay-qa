@@ -99,13 +99,13 @@ class TestCardsNegative:
     pytestmark = pytest.mark.negative
 
     # Adding a card that is already saved is rejected (known bug: the site saves it again).
-    @pytest.mark.xfail(reason="Known bug: the same card can be added twice", strict=True, raises=AssertionError)
+    @pytest.mark.xfail(reason="Known bug: the same card can be added twice https://github.com/shilat214/dummypay-qa/issues/22", strict=True, raises=AssertionError)
     def test_same_card_twice(self, cards_page, api_user1, existing_card):
         _expect_rejected(cards_page, api_user1, HOLDER, VALID_VISA["number"], VALID_VISA["expiry"], VALID_VISA["cvv"],
                          re.compile("already", re.IGNORECASE))
 
     # For a Visa card the CVV field takes at most 3 digits (known bug: it takes 4, and the user finds out only after clicking Add card).
-    @pytest.mark.xfail(reason="Known bug: the CVV field lets the user type 4 digits for a Visa card", strict=True, raises=AssertionError)
+    @pytest.mark.xfail(reason="Known bug: the CVV field lets the user type 4 digits for a Visa card https://github.com/shilat214/dummypay-qa/issues/23", strict=True, raises=AssertionError)
     def test_visa_cvv_field_takes_3_digits(self, cards_page):
         cards_page.open_add_dialog()
         cards_page.type_card_number(VALID_VISA["number"])

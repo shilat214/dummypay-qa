@@ -68,14 +68,14 @@ class TestWalletsNegative:
     pytestmark = pytest.mark.negative
 
     # A huge amount shows the same limit message as any amount above 1,000,000.00 (known bug: it shows "Amount is too large.").
-    @pytest.mark.xfail(reason="Known bug: for a very large amount the allowed range disappears from the message and only 'Amount is too large.' is shown", strict=True, raises=AssertionError)
+    @pytest.mark.xfail(reason="Known bug: for a very large amount the allowed range disappears from the message and only 'Amount is too large.' is shown https://github.com/shilat214/dummypay-qa/issues/31", strict=True, raises=AssertionError)
     def test_huge_amount_shows_the_limit_message(self, wallets_page):
         wallets_page.set_preview_amount("100000000000000")
 
         expect(wallets_page.preview_errors).to_have_text(["Enter an amount between 0.01 and 1,000,000.00."])
 
     # Right after a new amount is typed, only its correct result is shown (known bug: the previous amount's result is shown).
-    @pytest.mark.xfail(reason="Known bug: right after a new amount is typed, the previous amount's result is shown", strict=True, raises=AssertionError)
+    @pytest.mark.xfail(reason="Known bug: right after a new amount is typed, the previous amount's result is shown https://github.com/shilat214/dummypay-qa/issues/32", strict=True, raises=AssertionError)
     def test_only_the_correct_result_is_shown(self, wallets_page, api_user1):
         frm, to = wallets_page.preview_currencies()
         expect(wallets_page.preview_result).to_have_text(re.compile(r"\d"))
@@ -87,7 +87,7 @@ class TestWalletsNegative:
         assert to_minor(wallets_page.preview_result.inner_text()) == expected
 
     # The "To" list does not offer the currency chosen in "From" (known bug: it does, so a currency can be converted to itself).
-    @pytest.mark.xfail(reason='Known bug: the "To" list offers the "From" currency', strict=True, raises=AssertionError)
+    @pytest.mark.xfail(reason='Known bug: the "To" list offers the "From" currency https://github.com/shilat214/dummypay-qa/issues/33', strict=True, raises=AssertionError)
     def test_to_list_excludes_the_from_currency(self, wallets_page):
         frm, _ = wallets_page.preview_currencies()
 

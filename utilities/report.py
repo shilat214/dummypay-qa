@@ -116,20 +116,22 @@ def pytest_sessionfinish(session):
     KNOWN_BUGS_FILE.write_text(json.dumps(known_bugs, indent=2), encoding="utf-8")
 
 
-# Adds "Description" and "Bug" columns to the results table.
+# Adds "Description" and "Bug" columns to the results table and removes the empty "Links" column.
 @pytest.hookimpl(optionalhook=True)
 def pytest_html_results_table_header(cells):
     cells.insert(2, "<th>Description</th>")
     cells.insert(3, "<th>Bug</th>")
+    cells.pop()
 
 
-# Fills the "Description" column, and the "Bug" column with the link to the bug's GitHub issue.
+# Fills the "Description" column, and the "Bug" column with the link to the bug's GitHub issue, and removes the "Links" cell.
 @pytest.hookimpl(optionalhook=True)
 def pytest_html_results_table_row(report, cells):
     cells.insert(2, f"<td>{html.escape(getattr(report, 'description', ''))}</td>")
     link = ISSUE_LINK.search(getattr(report, "wasxfail", ""))
     issue = f'<a href="{link.group()}" target="_blank">#{link.group().rsplit("/", 1)[1]}</a>' if link else ""
     cells.insert(3, f"<td>{issue}</td>")
+    cells.pop()
 
 
 # Builds the donut chart of the results as an SVG.
