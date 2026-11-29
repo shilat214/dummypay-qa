@@ -1,8 +1,3 @@
-"""Runs LAST (file name sorts last) on purpose.
-
-Supabase signs the user out on every device, so this test would invalidate the saved
-sessions of the user it logs in as. We use USER2 and run it after everything else.
-"""
 import re
 
 import pytest
@@ -14,7 +9,7 @@ from utilities import config
 
 pytestmark = [pytest.mark.regression, pytest.mark.positive]
 
-
+# Signing out returns to the login page, and a protected page then sends the user back to login.
 def test_sign_out_returns_to_login_and_blocks_protected_pages(page):
     if not config.USER2_EMAIL:
         pytest.skip("USER2 credentials are not configured.")
