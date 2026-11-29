@@ -82,7 +82,7 @@ class TestBankAccountsNegative:
     pytestmark = pytest.mark.negative
     
     # Adding an account that is already saved is rejected (known bug: the site saves it again).
-    @pytest.mark.xfail(reason="Known bug: the same bank account can be added twice", strict=True, raises=AssertionError)
+    @pytest.mark.xfail(reason="Known bug: the same bank account can be added twice https://github.com/shilat214/dummypay-qa/issues/21", strict=True, raises=AssertionError)
     def test_same_account_twice(self, bank_page, api_user1, existing_account):
         _expect_rejected(bank_page, api_user1, BANK_HOLDER, BANK_NAME, "United States", "USD", US_ACCOUNT_NUMBER,
                          re.compile("already", re.IGNORECASE))
