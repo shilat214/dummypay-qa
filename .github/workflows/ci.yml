@@ -56,7 +56,7 @@ jobs:
       - name: Run tests
         run: python -m pytest -m "${{ steps.select.outputs.marker }}"
 
-       - name: Open GitHub issues for new known bugs
+      - name: Open GitHub issues for new known bugs
         if: always() && github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
