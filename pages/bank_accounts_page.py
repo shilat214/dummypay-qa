@@ -21,9 +21,14 @@ class BankAccountsPage(BasePage):
     def open_add_dialog(self):
         self.page.get_by_role("button", name="Add bank account").click()
 
+    # The "Account holder name" field of the add dialog.
+    @property
+    def holder_input(self) -> Locator:
+        return self.dialog.get_by_label("Account holder name")
+
     # Fills every field of the add-account dialog.
     def fill_account(self, holder: str, bank: str, country: str, currency: str, identifier: str):
-        self.dialog.get_by_label("Account holder name").fill(holder)
+        self.holder_input.fill(holder)
         self.dialog.get_by_label("Bank name").fill(bank)
         self.dialog.get_by_label("Country").click()
         self.page.get_by_role("option", name=country).click()
@@ -34,6 +39,10 @@ class BankAccountsPage(BasePage):
     # Clicks the dialog's "Add bank account" button.
     def submit(self):
         self.dialog.get_by_role("button", name="Add bank account").click()
+
+    # Closes the add-account dialog with one of its buttons ("Cancel" or the "Close" X).
+    def close_dialog(self, button: str):
+        self.dialog.get_by_role("button", name=button, exact=True).click()
 
     # Opens the dialog, fills it and submits it.
     def add_account(self, holder: str, bank: str, country: str, currency: str, identifier: str):
