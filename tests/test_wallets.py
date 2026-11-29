@@ -1,9 +1,9 @@
 import random
 import re
+
 import pytest
 from playwright.sync_api import expect
 
-from tests.conftest import api_user1, wallets_page
 from utilities.money import to_minor, ui_amount_to_minor
 pytestmark = pytest.mark.regression
 

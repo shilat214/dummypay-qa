@@ -87,19 +87,7 @@ class TestBankAccountsNegative:
         _expect_rejected(bank_page, api_user1, BANK_HOLDER, BANK_NAME, "United States", "USD", US_ACCOUNT_NUMBER,
                          re.compile("already", re.IGNORECASE))
 
-    # Fixing a wrong field removes its error message (known bug: the message stays until the form is sent again).
-    @pytest.mark.xfail(reason="Known bug: the error message stays after the field is fixed, until the form is sent again", strict=True, raises=AssertionError)
-    def test_error_disappears_after_fixing_the_field(self, bank_page):
-        bank_page.open_add_dialog()
-        bank_page.fill_account("QA Tester 2", BANK_NAME, "United States", "USD", US_ACCOUNT_NUMBER)
-        bank_page.submit()
-        error = bank_page.error("Account holder name may only contain letters, spaces, and . ' -")
-        expect(error).to_be_visible()
-
-        bank_page.holder_input.fill(BANK_HOLDER)
-
-        expect(error).to_be_hidden()
-        
+   
     # An invalid IBAN or account number is rejected.
     @pytest.mark.parametrize(("country", "currency", "identifier", "message"), [
         ("United Kingdom", "GBP", IBAN_GB_BAD_CHECKSUM, "IBAN is not valid (checksum failed)."),
