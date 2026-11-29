@@ -12,6 +12,10 @@ on:
         description: "pytest -m expression (e.g. smoke, regression, nightly)"
         default: "regression"
 
+permissions:
+  contents: read
+  issues: write            # the bug bot opens a GitHub issue for every new known bug (xfail)
+
 concurrency:
   # Tests share two real accounts on the live site -> never run two suites at once.
   group: dummypay-tests
@@ -51,6 +55,12 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -m "${{ steps.select.outputs.marker }}"
+
+      - name: Open GitHub issues for new known bugs
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m utilities.bug_issues
 
       - name: Upload HTML report, screenshots and traces
         if: always()

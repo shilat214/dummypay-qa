@@ -34,12 +34,17 @@ class CardsPage(BasePage):
     def brand(self, name: str) -> Locator:
         return self.dialog.get_by_text(name, exact=True)
 
+    # The CVV field of the add-card dialog.
+    @property
+    def cvv_input(self) -> Locator:
+        return self.dialog.get_by_label("CVV")
+
     # Fills every field of the add-card dialog.
     def fill_card(self, name: str, number: str, expiry: str, cvv: str):
         self.dialog.get_by_label("Cardholder name").fill(name)
         self.card_number_input.fill(number)
         self.dialog.get_by_label("Expiry (MM/YY)").fill(expiry)
-        self.dialog.get_by_label("CVV").fill(cvv)
+        self.cvv_input.fill(cvv)
 
     # Clicks the dialog's "Add card" button.
     def submit(self):

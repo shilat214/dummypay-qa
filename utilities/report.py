@@ -1,16 +1,23 @@
 import html
 import inspect
+import json
 import math
+import re
 import time
 from collections import Counter, defaultdict
+from pathlib import Path
 
 import pytest
 
 from utilities.config import BASE_URL
 
+KNOWN_BUGS_FILE = Path("reports/known_bugs.json")
+ISSUE_LINK = re.compile(r"https://github\.com/\S+/issues/\d+")
+
 COLORS = {"passed": "#2E9E5B", "failed": "#D64545", "error": "#8E2C2C", "xfailed": "#7C5CBF", "skipped": "#E0A800"}
 LABELS = {"passed": "Passed", "failed": "Failed", "error": "Errors", "xfailed": "Known bugs (xfail)", "skipped": "Skipped"}
 results = defaultdict(Counter)
+known_bugs = []
 started = time.time()
 
 STYLE = """
@@ -82,22 +89,47 @@ def pytest_runtest_logreport(report):
     if hasattr(report, "wasxfail"):
         if report.when == "call" or report.skipped:
             results[page]["xfailed" if report.skipped else "failed"] += 1
+            remember_known_bug(report, page)
+    elif report.when == "call" and report.longreprtext.startswith("[XPASS(strict)]"):
+        results[page]["failed"] += 1
+        remember_known_bug(report, page)
     elif report.when == "call":
         results[page][report.outcome] += 1
     elif report.when == "setup" and report.outcome != "passed":
         results[page]["error" if report.failed else "skipped"] += 1
 
 
-# Adds a "Description" column to the results table.
+# Remembers a known-bug (xfail) result, so the bug bot can open a GitHub issue for it.
+def remember_known_bug(report, page):
+    error_lines = [line[1:].strip() for line in report.longreprtext.splitlines() if line.startswith("E ")]
+    actual = "\n".join(error_lines).split("\nCall log:")[0]
+    reason = getattr(report, "wasxfail", "") or report.longreprtext.removeprefix("[XPASS(strict)]").strip()
+    expected = re.sub(r"\s*\(known bug:.*\)\.?$", ".", getattr(report, "description", ""), flags=re.IGNORECASE)
+    known_bugs.append({"test": report.nodeid, "page": page, "outcome": "xfailed" if report.skipped else "xpassed",
+                       "reason": reason, "expected": expected,                     
+                       "actual": actual, "line": report.location[1] + 1})
+
+
+# Saves the known-bug results of this run for the bug bot (reports/known_bugs.json).
+def pytest_sessionfinish(session):
+    KNOWN_BUGS_FILE.parent.mkdir(exist_ok=True)
+    KNOWN_BUGS_FILE.write_text(json.dumps(known_bugs, indent=2), encoding="utf-8")
+
+
+# Adds "Description" and "Bug" columns to the results table.
 @pytest.hookimpl(optionalhook=True)
 def pytest_html_results_table_header(cells):
     cells.insert(2, "<th>Description</th>")
+    cells.insert(3, "<th>Bug</th>")
 
 
-# Fills the "Description" column of each test.
+# Fills the "Description" column, and the "Bug" column with the link to the bug's GitHub issue.
 @pytest.hookimpl(optionalhook=True)
 def pytest_html_results_table_row(report, cells):
     cells.insert(2, f"<td>{html.escape(getattr(report, 'description', ''))}</td>")
+    link = ISSUE_LINK.search(getattr(report, "wasxfail", ""))
+    issue = f'<a href="{link.group()}" target="_blank">#{link.group().rsplit("/", 1)[1]}</a>' if link else ""
+    cells.insert(3, f"<td>{issue}</td>")
 
 
 # Builds the donut chart of the results as an SVG.

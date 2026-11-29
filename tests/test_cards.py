@@ -104,6 +104,16 @@ class TestCardsNegative:
         _expect_rejected(cards_page, api_user1, HOLDER, VALID_VISA["number"], VALID_VISA["expiry"], VALID_VISA["cvv"],
                          re.compile("already", re.IGNORECASE))
 
+    # For a Visa card the CVV field takes at most 3 digits (known bug: it takes 4, and the user finds out only after clicking Add card).
+    @pytest.mark.xfail(reason="Known bug: the CVV field lets the user type 4 digits for a Visa card", strict=True, raises=AssertionError)
+    def test_visa_cvv_field_takes_3_digits(self, cards_page):
+        cards_page.open_add_dialog()
+        cards_page.type_card_number(VALID_VISA["number"])
+
+        cards_page.cvv_input.press_sequentially("1234")
+
+        expect(cards_page.cvv_input).to_have_value("123")
+
     # An invalid card number is rejected.
     @pytest.mark.parametrize(("number", "message"), [
         (INVALID_LUHN_NUMBER, "Card number is not valid (checksum failed)."),
@@ -124,8 +134,9 @@ class TestCardsNegative:
     # A CVV with the wrong number of digits for the card brand is rejected.
     @pytest.mark.parametrize(("card", "cvv", "message"), [
         (VALID_VISA, "12", "CVV must be 3 digits."),
+        (VALID_VISA, "1234", "CVV must be 3 digits."),
         (VALID_AMEX, "123", "CVV must be 4 digits."),
-    ], ids=["visa-2-digits", "amex-3-digits"])
+    ], ids=["visa-2-digits", "visa-4-digits", "amex-3-digits"])
     def test_invalid_cvv(self, cards_page, api_user1, card, cvv, message):
         _expect_rejected(cards_page, api_user1, HOLDER, card["number"], "1230", cvv, message)
 
