@@ -68,7 +68,7 @@ class TestWalletsNegative:
     pytestmark = pytest.mark.negative
 
     # A huge amount shows the same limit message as any amount above 1,000,000.00 (known bug: it shows "Amount is too large.").
-    @pytest.mark.xfail(reason='Known bug: a huge amount shows "Amount is too large." instead of the allowed range', strict=True, raises=AssertionError)
+    @pytest.mark.xfail(reason="Known bug: for a very large amount the allowed range disappears from the message and only 'Amount is too large.' is shown", strict=True, raises=AssertionError)
     def test_huge_amount_shows_the_limit_message(self, wallets_page):
         wallets_page.set_preview_amount("100000000000000")
 

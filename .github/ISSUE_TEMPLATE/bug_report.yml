@@ -1,0 +1,83 @@
+name: Bug report
+description: A bug found in DummyPay, in the same structure the bug bot uses.
+title: "<Component>: <what is wrong>"
+labels: ["bug", "needs-triage"]
+body:
+  - type: input
+    id: component
+    attributes:
+      label: Component
+      placeholder: Wallets / Payment Cards / Bank Accounts / ...
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: [P1, P2, P3]
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options: [Critical, High, Medium, Low]
+    validations:
+      required: true
+  - type: dropdown
+    id: finding-type
+    attributes:
+      label: Finding type
+      options: [Functional, Usability]
+    validations:
+      required: true
+  - type: dropdown
+    id: reproducible
+    attributes:
+      label: Reproducible
+      options: [Always, Sometimes, Once]
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      value: dummypay.vercel.app, Chromium (Playwright), test user user1
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Payment Cards and click Add card.
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Attachments
+      description: Drag a screenshot or a short video here.
+  - type: textarea
+    id: root-cause
+    attributes:
+      label: Root cause
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested fix
+  - type: input
+    id: test
+    attributes:
+      label: Linked test
+      description: The xfail test that documents this bug.
+      placeholder: tests/test_cards.py::TestCardsNegative::test_same_card_twice
