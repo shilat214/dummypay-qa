@@ -37,10 +37,15 @@ def bot_issues() -> dict:
         for issue in batch:
             found = TEST_ID.search(issue.get("body") or "")
             if found:
-                issues[found.group(1)] = issue
+                issues[test_key(found.group(1))] = issue
         if len(batch) < 100:
             return issues
         page += 1
+
+
+# The test a bug belongs to, without the parameters in brackets, so all cases of one test share one issue.
+def test_key(test: str) -> str:
+    return test.split("[")[0]
 
 
 # The short text of the bug, without "Known bug:" and without the issue link.
@@ -91,7 +96,7 @@ Report, screenshots and traces of the run that found it: {run_url} (artifact "te
 ## Linked test
 [`{bug['test']}`]({test_url}) (marked xfail)
 
-{TEST_ID.pattern.replace('(.+?)', bug['test'])}"""
+{TEST_ID.pattern.replace('(.+?)', test_key(bug['test']))}"""
 
 
 # Opens an issue for every new known bug and notes on its issue when a known bug seems fixed (XPASS).
@@ -105,12 +110,13 @@ def main():
     issues = bot_issues()
     for bug in bugs:
         link = ISSUE_LINK.search(bug["reason"])
-        issue = github("GET", f"/issues/{link.group().rsplit('/', 1)[1]}") if link else issues.get(bug["test"])
+        issue = github("GET", f"/issues/{link.group().rsplit('/', 1)[1]}") if link else issues.get(test_key(bug["test"]))
         if bug["outcome"] == "xfailed" and issue is None:
             created = github("POST", "/issues", json={"title": f"{bug['page']}: {summary(bug['reason'])}",
                                                       "body": issue_body(bug, run_url),
                                                       "labels": ["bug", BOT_LABEL, "needs-triage"]})
-            print(f"Bug bot: opened #{created['number']} for {bug['test']}")
+            issues[test_key(bug["test"])] = created
+            print(f"Bug bot: opened #{created['number']} for {test_key(bug['test'])}")
         elif bug["outcome"] == "xpassed" and issue and issue["state"] == "open":
             comments = github("GET", f"/issues/{issue['number']}/comments", params={"per_page": 100})
             if not any(XPASS_NOTE in (c.get("body") or "") for c in comments):
