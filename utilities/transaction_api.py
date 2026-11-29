@@ -18,7 +18,6 @@ def send_funds(api, email, amount=100):
         p_input_side="send"
     )
 
-  
     result = api.rpc(
         "execute_transfer",
         p_quote_id=quote["quote_id"],

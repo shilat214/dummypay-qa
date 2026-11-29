@@ -5,8 +5,6 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from utilities import config
-
-
 # Trusts a local CA bundle (needed behind a filtering proxy such as Netfree on Python 3.13+).
 class _CustomCAAdapter(HTTPAdapter):
 
