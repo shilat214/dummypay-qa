@@ -47,11 +47,18 @@ class HistoryPage(BasePage):
     def next_button(self) -> Locator:
         return self.page.get_by_role("button", name="Next")
 
+   
+    
+        
     def choose_type(self, label: str):
         self.type_filter.click()
         self.page.get_by_role("option", name=label, exact=True).click()
-        expect(self.rows.first.filter(has_text=label).or_(self.no_match)).to_be_visible()
+        expect(self.type_filter).to_contain_text(label)
+        expect(self.rows.first.or_(self.no_match)).to_be_visible()
+        expect(self.rows.filter(has_not_text=label)).to_have_count(0)
         return self
+
+
 
     def choose_currency(self, currency: str):
         self.currency_filter.click()

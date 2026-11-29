@@ -53,7 +53,6 @@ class ResetPasswordPage(BasePage):
 
     def expect_loaded(self):
         self.title_text.wait_for()
-
     def try_password(self, password: str, confirm: str):
         self.new_password.fill(password)
         self.confirm_password.fill(confirm)
