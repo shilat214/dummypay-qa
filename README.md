@@ -75,7 +75,8 @@ A test that finds a real bug in the site is kept and marked as a known bug:
 2. For every test that still fails on a check (`AssertionError`), the bot opens an issue (label `auto-detected`)
    and adds `@pytest.mark.xfail(reason="... <issue link>", strict=True, raises=AssertionError)` above the test.
 3. It commits the new marks to a branch `bot/known-bugs-<run>` and opens a pull request.
-4. A summary (totals, new bugs, the pull request) is e-mailed to the team, with the HTML report attached.
+4. A summary (totals, new bugs, the pull request) is e-mailed to the team, with the HTML report attached
+   (every night; in a manual run only when *send_email* is ticked).
 
 In the morning a person reviews the pull request: merge if the failures are real bugs in the site,
 close it (and the issue) if a failure is a problem in the test. An error or timeout in the test is not
