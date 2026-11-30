@@ -2,7 +2,7 @@
 import re
 import pytest
 from playwright.sync_api import expect
-
+from datetime import date, timedelta
 pytestmark = pytest.mark.regression
 
 
@@ -30,7 +30,7 @@ class TestHistoryPositive:
         amount = history_page.open_first_transaction()
         expect(history_page.detail).to_contain_text("Sent")
         expect(history_page.detail).to_contain_text(amount)
-
+    # Checks that filtering by transaction type displays only Sent or Received transactions, according to the selected filter.  
     @pytest.mark.parametrize("type_name", ["Sent", "Received"])
     def test_filter_by_type(self, history_page, type_name):
         history_page.choose_type(type_name)
@@ -58,11 +58,16 @@ class TestHistoryPositive:
 class TestHistoryNegative:
     pytestmark = pytest.mark.negative
 
-    # Checks that filtering by a future date shows no transactions.
-    def test_future_date_has_no_transactions(self, history_page):
-        history_page.from_date.fill("2099-01-01")
-        expect(history_page.no_match).to_be_visible()
-
+    # Checks that selecting a future date is not allowed.
+    @pytest.mark.xfail(
+        reason="BUG-HIS-02: Future date selection is allowed",
+        strict=True,
+        raises=AssertionError
+     )
+    def test_future_date_cannot_be_selected(self, history_page):
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        history_page.from_date.fill(tomorrow)
+        assert history_page.from_date.input_value() != tomorrow
     # Checks that a user who is not logged in is redirected to Login.
     def test_history_requires_login(self, page):
         page.goto("/history")
