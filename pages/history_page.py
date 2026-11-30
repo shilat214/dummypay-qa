@@ -68,7 +68,7 @@ class HistoryPage(BasePage):
     # Waits until only rows of this type are shown (or "No matching transactions").
     def expect_only_type(self, label: str):
         # Case-sensitive on purpose, so "sent you" in a Received row is not counted as "Sent".
-        other_types = self.rows.filter(has_not_text=re.compile(rf"\b{label}\b"))
+        other_types = self.rows.filter(has_not_text=re.compile(re.escape(label)))
         expect(other_types).to_have_count(0)
         expect(self.rows.first.or_(self.no_match)).to_be_visible()
 
