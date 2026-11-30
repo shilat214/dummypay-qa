@@ -99,7 +99,6 @@ class TestCardsNegative:
     pytestmark = pytest.mark.negative
 
     # Adding a card that is already saved is rejected (known bug: the site saves it again).
-    @pytest.mark.xfail(reason="Known bug: the same card can be added twice https://github.com/shilat214/dummypay-qa/issues/22", strict=True, raises=AssertionError)
     def test_same_card_twice(self, cards_page, api_user1, existing_card):
         _expect_rejected(cards_page, api_user1, HOLDER, VALID_VISA["number"], VALID_VISA["expiry"], VALID_VISA["cvv"],
                          re.compile("already", re.IGNORECASE))
