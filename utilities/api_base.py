@@ -1,5 +1,6 @@
 import os
 import ssl
+import uuid
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -126,3 +127,29 @@ class DummyPayApi:
     # Deletes every card of the user whose last four digits are in the list.
     def delete_cards(self, last4_values: list[str]):
         self.delete("payment_cards", last_four_digits=f"in.({','.join(last4_values)})")
+
+    # Looks up a recipient, creates a transfer quote in a funded wallet, and executes the transfer.
+    def send_funds(self, email: str, amount: int = 100):
+        recipient = self.rpc("lookup_recipient", p_email=email)
+
+        wallets = self.wallets()
+        currency = next(
+            c for c, balance in wallets.items()
+            if balance >= amount
+        )
+
+        quote = self.rpc(
+            "create_transfer_quote",
+            p_recipient_id=recipient[0]["user_id"],
+            p_sending_currency=currency,
+            p_amount_minor=amount,
+            p_input_side="send"
+        )
+
+        result = self.rpc(
+            "execute_transfer",
+            p_quote_id=quote["quote_id"],
+            p_idempotency_key=str(uuid.uuid4())
+        )
+
+        return quote, result

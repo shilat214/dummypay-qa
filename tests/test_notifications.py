@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 
 from pages.dashboard_page import DashboardPage
 from pages.notifications_page import NotificationsPage
-from utilities.flows import send_money
+from pages.send_money_page import SendMoneyPage
 
 pytestmark = pytest.mark.regression
 
@@ -30,7 +30,7 @@ class TestNotificationsPositive:
     @pytest.mark.nightly
     def test_recipient_sees_popup_with_sender_details_in_real_time(self, user1_page, user2_page, user1_email, user2_email):
         DashboardPage(user2_page).open().expect_loaded()
-        send_money(user1_page, user2_email, "1")
+        SendMoneyPage(user1_page).send_money(user2_email, "1")
         popup = NotificationsPage(user2_page).incoming_popup
         expect(popup).to_be_visible(timeout=20_000)
         expect(popup).to_contain_text(user1_email)
@@ -40,7 +40,7 @@ class TestNotificationsPositive:
     @pytest.mark.nightly
     def test_popup_can_be_marked_as_read_and_stays_in_notification_centre(self, user1_page, user2_page, user1_email, user2_email):
         DashboardPage(user2_page).open().expect_loaded()
-        send_money(user1_page, user2_email, "1")
+        SendMoneyPage(user1_page).send_money(user2_email, "1")
         popup = NotificationsPage(user2_page).incoming_popup
         expect(popup).to_be_visible(timeout=20_000)
         popup.get_by_role("button", name="Mark as read").click()
@@ -57,7 +57,7 @@ class TestNotificationsNegative:
     @pytest.mark.nightly
     def test_sender_gets_no_popup_for_own_transfer(self, user1_page, user2_email):
         DashboardPage(user1_page).open().expect_loaded()
-        send_money(user1_page, user2_email, "1")
+        SendMoneyPage(user1_page).send_money(user2_email, "1")
         expect(NotificationsPage(user1_page).incoming_popup).to_have_count(0)
 
     # Verifies that the "Mark all" button ends up disabled when there are no unread notifications left.
