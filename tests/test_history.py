@@ -30,7 +30,7 @@ class TestHistoryPositive:
         amount = history_page.open_first_transaction()
         expect(history_page.detail).to_contain_text("Sent")
         expect(history_page.detail).to_contain_text(amount)
-
+    # Checks that filtering by transaction type displays only Sent or Received transactions, according to the selected filter.  
     @pytest.mark.parametrize("type_name", ["Sent", "Received"])
     def test_filter_by_type(self, history_page, type_name):
         history_page.choose_type(type_name)

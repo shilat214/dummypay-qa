@@ -23,11 +23,6 @@ class HistoryPage(BasePage):
     def from_date(self) -> Locator:
         return self.page.get_by_label("From date")
 
-    # Finds the end date filter.
-    @property
-    def to_date(self) -> Locator:
-        return self.page.get_by_label("To date")
-
     # Finds the transaction type filter.
     @property
     def type_filter(self) -> Locator:
