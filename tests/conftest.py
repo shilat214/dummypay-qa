@@ -1,7 +1,5 @@
 import base64
-
 import pytest
-
 from pages.bank_accounts_page import BankAccountsPage
 from pages.cards_page import CardsPage
 from pages.dashboard_page import DashboardPage
