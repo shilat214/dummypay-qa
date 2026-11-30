@@ -9,7 +9,7 @@ def send_funds(api, email, amount=100):
         c for c, balance in wallets.items()
         if balance >= amount
     )
-
+    
     quote = api.rpc(
         "create_transfer_quote",
         p_recipient_id=recipient[0]["user_id"],
@@ -18,7 +18,6 @@ def send_funds(api, email, amount=100):
         p_input_side="send"
     )
 
-  
     result = api.rpc(
         "execute_transfer",
         p_quote_id=quote["quote_id"],

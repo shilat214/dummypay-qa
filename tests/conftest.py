@@ -163,12 +163,6 @@ def notifications_page(user1_page):
     return NotificationsPage(user1_page).open()
 
 
-# Reset-password page, opened as user 1 so the new-password form is shown.
-@pytest.fixture
-def reset_password_page(user1_page):
-    return ResetPasswordPage(user1_page).open()
-
-
 # Profile & Settings page, opened as user 1.
 @pytest.fixture
 def settings_page(user1_page):
