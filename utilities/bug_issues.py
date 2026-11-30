@@ -132,40 +132,42 @@ def open_pull_request(files: list[str], new_bugs: list[dict], run_url: str) -> s
     git("add", *files)
     git("commit", "-m", "Bot: mark new failures of the nightly run as known bugs")
     git("push", "origin", branch)
-    listed = "\n".join(f"- #{b['number']} {b['title']}" for b in new_bugs if b["marked"])
-    body = (f"The nightly run found new failures. For each one the bot opened an issue and marked the test "
-            f"as a known bug (xfail), with the issue link in the reason:\n\n{listed}\n\n"
+    listed = "\n".join(f"- #{b['number']} {b['title']}{' (issue already existed)' if b['existing'] else ''}"
+                       for b in new_bugs if b["marked"])
+    body = (f"The nightly run found new failures. For each one the bot opened an issue (or used the test's open issue) "
+            f"and marked the test as a known bug (xfail), with the issue link in the reason:\n\n{listed}\n\n"
             f"**Review:** merge if these are real bugs in the site. If a failure is a problem in the test, "
             f"close this pull request and the issue.\n\n"
             f"> A pull request opened by the bot does not start the checks: close and reopen it to run them.\n\n"
             f"Run: {run_url}")
     pull = github("POST", "/pulls", json={"title": "Bot: new failures of the nightly run marked as known bugs",
-                                          "head": branch, "base": "main", "body": body})
+                                          "head": branch, "base": os.environ.get("GITHUB_REF_NAME", "main"),
+                                          "body": body})
     return pull["html_url"]
 
 
-# Opens an issue for every new failed check, marks the test as a known bug and opens a pull request with the marks.
+# Documents every failed check: a new issue (or the test's open issue), an xfail mark, and a pull request with the marks.
 def document_failures(issues: dict, run_url: str) -> dict:
     new_bugs, files = [], []
     for failure in json.loads(FAILURES_FILE.read_text(encoding="utf-8")) if FAILURES_FILE.exists() else []:
         key = test_key(failure["test"])
-        if not failure["assertion"] or key in issues:
+        existing = issues.get(key)
+        if not failure["assertion"] or (existing and existing["state"] != "open"):
             continue
-        name = key.split("::")[-1]
         note = ("not marked: a parametrized test, mark the failing case by hand" if failure["parametrized"]
                 else "marked xfail by the bot in a pull request")
-        created = github("POST", "/issues", json={"title": f"{failure['page']}: {name} fails",
-                                                  "body": issue_body({**failure, "reason": "Found by the nightly run"},
-                                                                     run_url, note),
-                                                  "labels": ["bug", BOT_LABEL, "needs-triage", AUTO_LABEL]})
-        issues[key] = created
-        reason = f"Known bug found by the nightly run: {failure['actual'].splitlines()[0][:100]} {created['html_url']}"
+        issue = existing or github("POST", "/issues", json={
+            "title": f"{failure['page']}: {key.split('::')[-1]} fails",
+            "body": issue_body({**failure, "reason": "Found by the nightly run"}, run_url, note),
+            "labels": ["bug", BOT_LABEL, "needs-triage", AUTO_LABEL]})
+        issues[key] = issue
+        reason = f"Known bug found by the nightly run: {failure['actual'].splitlines()[0][:100]} {issue['html_url']}"
         marked = not failure["parametrized"] and add_xfail(failure["test"], reason)
         if marked:
             files.append(failure["test"].split("::")[0])
-        new_bugs.append({"number": created["number"], "title": created["title"], "url": created["html_url"],
-                         "marked": marked})
-        print(f"Bug bot: opened #{created['number']} for the new failure {key}")
+        new_bugs.append({"number": issue["number"], "title": issue["title"], "url": issue["html_url"],
+                         "marked": marked, "existing": bool(existing)})
+        print(f"Bug bot: {'reused' if existing else 'opened'} #{issue['number']} for the failure {key}")
     pull_request = open_pull_request(sorted(set(files)), new_bugs, run_url) if files else None
     return {"new_bugs": new_bugs, "pull_request": pull_request}
 

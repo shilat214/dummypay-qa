@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import smtplib
 from email.message import EmailMessage
 
@@ -7,6 +8,7 @@ from utilities.bug_issues import RESULT_FILE
 from utilities.report import FAILURES_FILE, SUMMARY_FILE
 
 REPORT_FILE = "reports/report.html"
+INVISIBLE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 
 
 # Reads a JSON file of this run, or returns the default if the file was not written.
@@ -14,7 +16,7 @@ def read(path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
-# The chat message: the totals of the run, the new bugs the bot documented, and what a person has to check.
+# The e-mail text: the totals of the run, the new bugs the bot documented, and what a person has to check.
 def message(run_url: str) -> str:
     totals = read(SUMMARY_FILE, {})
     bot = read(RESULT_FILE, {"new_bugs": [], "pull_request": None})
@@ -24,9 +26,9 @@ def message(run_url: str) -> str:
              f"Passed: {totals.get('passed', 0)} | Failed: {failed} | Known bugs: {totals.get('xfailed', 0)} | "
              f"Skipped: {totals.get('skipped', 0)}"]
     if bot["new_bugs"]:
-        lines.append("\nNew bugs found tonight (issue opened by the bot):")
-        lines += [f"- #{b['number']} {b['title']}{'' if b['marked'] else ' (mark it by hand)'}\n  {b['url']}"
-                  for b in bot["new_bugs"]]
+        lines.append("\nFailed checks documented by the bot tonight:")
+        lines += [f"- #{b['number']} {b['title']}{' (existing issue)' if b.get('existing') else ' (new issue)'}"
+                  f"{'' if b['marked'] else ' - mark it by hand'}\n  {b['url']}" for b in bot["new_bugs"]]
     if bot["pull_request"]:
         lines.append(f"\nPull request with the new xfail marks, to review:\n{bot['pull_request']}")
     if other:
@@ -35,9 +37,15 @@ def message(run_url: str) -> str:
     return "\n".join(lines)
 
 
+# A secret as typed, without the invisible direction marks that copying from a Hebrew page can add.
+def setting(name: str) -> str:
+    return INVISIBLE.sub("", os.environ.get(name, "")).strip()
+
+
 # Sends the summary of the run by e-mail, with the HTML report attached.
 def main():
-    sender, password, to = (os.environ.get(name) for name in ("MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_TO"))
+    sender, to = setting("MAIL_USERNAME"), setting("MAIL_TO")
+    password = setting("MAIL_PASSWORD").replace(" ", "")
     if not sender or not password or not to:
         print("Notify: no e-mail settings - nothing sent.")
         return
