@@ -13,8 +13,9 @@ on:
         default: "regression"
 
 permissions:
-  contents: read
-  issues: write            # the bug bot opens a GitHub issue for every new known bug (xfail)
+  contents: write          # the bug bot pushes a branch with the new xfail marks
+  issues: write            # the bug bot opens a GitHub issue for every new bug
+  pull-requests: write     # the bug bot opens a pull request with the new xfail marks
 
 concurrency:
   # Tests share two real accounts on the live site -> never run two suites at once.
@@ -54,13 +55,22 @@ jobs:
           else echo "marker=regression and not nightly" >> "$GITHUB_OUTPUT"; fi
 
       - name: Run tests
-        run: python -m pytest -m "${{ steps.select.outputs.marker }}"
+        run: python -m pytest -m "${{ steps.select.outputs.marker }}" --reruns 1
 
-      - name: Open GitHub issues for new known bugs
+      - name: Open GitHub issues for new bugs (at night also mark them xfail in a pull request)
         if: always() && github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTO_MARK: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: python -m utilities.bug_issues
+
+      - name: E-mail the summary and the report
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python -m utilities.notify
 
       - name: Upload HTML report, screenshots and traces
         if: always()
