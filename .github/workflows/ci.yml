@@ -11,6 +11,10 @@ on:
       marker:
         description: "pytest -m expression (e.g. smoke, regression, nightly)"
         default: "regression"
+      send_email:
+        description: "E-mail the summary and the report to the team"
+        type: boolean
+        default: false
 
 permissions:
   contents: write          # the bug bot pushes a branch with the new xfail marks
@@ -65,7 +69,7 @@ jobs:
         run: python -m utilities.bug_issues
 
       - name: E-mail the summary and the report
-        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.send_email))
         env:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
