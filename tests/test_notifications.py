@@ -13,7 +13,7 @@ pytestmark = pytest.mark.regression
 class TestNotificationsPositive:
     pytestmark = pytest.mark.positive
 
-    @pytest.mark.smoke
+    
     def test_page_loads_with_tabs_and_mark_all_button(self, notifications_page):
         notifications_page.expect_loaded()
         expect(notifications_page.all_tab).to_be_visible()
@@ -28,6 +28,7 @@ class TestNotificationsPositive:
     def test_recipient_sees_popup_with_sender_details_in_real_time(self, user1_page, user2_page, user1_email, user2_email):
         DashboardPage(user2_page).open().expect_loaded()
         send_money(user1_page, user2_email, "1")
+        user2_page.pause()
         popup = NotificationsPage(user2_page).incoming_popup
         expect(popup).to_be_visible(timeout=20_000)
         expect(popup).to_contain_text(user1_email)

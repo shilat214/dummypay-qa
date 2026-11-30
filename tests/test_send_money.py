@@ -4,6 +4,7 @@ import pytest
 from playwright.sync_api import expect
 from utilities.data import unknown_email
 from utilities.transaction_api import send_funds
+from pages.send_money_page import SendMoneyPage
 pytestmark = pytest.mark.regression
 
 class TestSendMoneyPositive:
@@ -87,7 +88,10 @@ class TestSendMoneyNegative:
         send_page.enter_amount_and_review("0")
         expect(send_page.text("Amount must be greater than zero.")).to_be_visible()
 
-    def test_amount_above_balance_is_rejected(self, send_page, user2_email):
-        send_page.find_recipient(user2_email).continue_to_amount()
-        send_page.enter_amount_and_review("999999")
-        expect(send_page.text(re.compile(r"You only have .+ available\."))).to_be_visible()
+    def test_amount_above_balance_is_rejected(self, send_page, user2_email, api_user1):
+      wallets = api_user1.wallets()
+      highest_balance_minor = max(wallets.values(), default=0)
+      above_balance_amount = (highest_balance_minor // 100) + 10
+      send_page.find_recipient(user2_email).continue_to_amount()
+      send_page.enter_amount_and_review(str(above_balance_amount))
+      expect(send_page.text(re.compile(r"You only have .+ available\."))).to_be_visible()
