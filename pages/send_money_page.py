@@ -1,6 +1,6 @@
 import re
 
-from playwright.sync_api import Locator
+from playwright.sync_api import Locator, expect
 
 from pages.base_page import BasePage
 
@@ -97,4 +97,15 @@ class SendMoneyPage(BasePage):
     def cancel_confirmation(self):
         self.confirm_button.click()
         self.confirm_dialog.get_by_role("button", name="Cancel").click()
+        return self
+
+    # Opens the send page, completes the full transfer flow to a recipient, and waits for confirmation.
+    def send_money(self, recipient_email: str, amount: str = "1"):
+        self.open()
+        self.find_recipient(recipient_email)
+        expect(self.recipient_card).to_be_visible()
+        self.continue_to_amount()
+        self.enter_amount_and_review(amount)
+        self.confirm_and_send()
+        expect(self.success).to_contain_text("Transfer complete")
         return self

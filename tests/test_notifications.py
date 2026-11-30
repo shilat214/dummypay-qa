@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 
 from pages.dashboard_page import DashboardPage
 from pages.notifications_page import NotificationsPage
-from utilities.flows import send_money
+from pages.send_money_page import send_money
 
 pytestmark = pytest.mark.regression
 
