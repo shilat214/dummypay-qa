@@ -7,7 +7,6 @@ from pages.forgot_password_page import ForgotPasswordPage
 from pages.history_page import HistoryPage
 from pages.login_page import LoginPage
 from pages.notifications_page import NotificationsPage
-from pages.reset_password_page import ResetPasswordPage
 from pages.send_money_page import SendMoneyPage
 from pages.settings_page import SettingsPage
 from pages.wallets_page import WalletsPage
