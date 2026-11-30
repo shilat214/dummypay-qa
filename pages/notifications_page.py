@@ -29,19 +29,9 @@ class NotificationsPage(BasePage):
         return self.page.get_by_role("radio", name="Unread")
 
     @property
-    def empty_state(self) -> Locator:
-        # Message shown when the user has no notifications at all
-        return self.page.get_by_text("No notifications yet")
-
-    @property
     def caught_up(self) -> Locator:
         # Message shown when there are no unread notifications left
         return self.page.get_by_text("You're all caught up")
-
-    @property
-    def unread_badge(self) -> Locator:
-        # Badge showing the count of unread notifications
-        return self.page.get_by_test_id("unread-badge")
 
     @property
     def incoming_popup(self) -> Locator:
