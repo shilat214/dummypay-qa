@@ -1,5 +1,6 @@
-from datetime import date
 import re
+from datetime import date
+
 import pytest
 from playwright.sync_api import expect
 

@@ -48,8 +48,8 @@ class BasePage:
     # Checks that the page has loaded (its heading is visible).
     def expect_loaded(self):
         expect(self.heading).to_be_visible()
-        
-    # The dialog that asks to confirm a currency change.
+
+    # A confirmation dialog (alertdialog), e.g. before sending money or changing the currency.
     @property
     def confirm_dialog(self) -> Locator:
         return self.page.get_by_role("alertdialog")

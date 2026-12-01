@@ -1,12 +1,13 @@
 
 import re
+
 import pytest
 from playwright.sync_api import expect
+
 from pages.base_page import NAV_ITEMS
 from pages.login_page import LoginPage
 from utilities.config import BASE_URL
 from utilities.money import format_minor
-
 
 pytestmark = pytest.mark.regression
 
@@ -42,6 +43,7 @@ class TestDashboardPositive:
     def test_sidebar_contains_all_eight_sections(self, dashboard_page):
         for label in NAV_ITEMS:
             expect(dashboard_page.nav_link(label).first).to_be_visible()
+
 
 class TestDashboardNegative:
     pytestmark = pytest.mark.negative

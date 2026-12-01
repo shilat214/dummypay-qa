@@ -9,6 +9,7 @@ from utilities import config
 
 pytestmark = [pytest.mark.regression, pytest.mark.positive]
 
+
 # Signing out returns to the login page, and a protected page then sends the user back to login.
 def test_sign_out_returns_to_login_and_blocks_protected_pages(page):
     if not config.USER2_EMAIL:

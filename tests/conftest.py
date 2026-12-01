@@ -1,5 +1,8 @@
 import base64
+
 import pytest
+from playwright.sync_api import expect
+
 from pages.bank_accounts_page import BankAccountsPage
 from pages.cards_page import CardsPage
 from pages.dashboard_page import DashboardPage
@@ -13,8 +16,6 @@ from pages.wallets_page import WalletsPage
 from utilities import config
 from utilities.api_base import DummyPayApi
 from utilities.data import BANK_NAME, TEST_CARD_LAST4
-
-from playwright.sync_api import expect
 
 expect.set_options(timeout=10_000)
 VIEWPORT = {"width": 1920, "height": 1080}
@@ -45,6 +46,7 @@ def _login_and_store(browser, base_url, email, password, name):
 @pytest.fixture(scope="session")
 def user1_state(browser, base_url):
     return _login_and_store(browser, base_url, config.USER1_EMAIL, config.USER1_PASSWORD, "user1")
+
 
 # The saved session of user 2 (signs in once per run).
 @pytest.fixture(scope="session")
