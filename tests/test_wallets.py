@@ -5,6 +5,7 @@ import pytest
 from playwright.sync_api import expect
 
 from utilities.money import to_minor, ui_amount_to_minor
+
 pytestmark = pytest.mark.regression
 
 ALL_CURRENCIES = {"ILS", "USD", "EUR", "GBP"}

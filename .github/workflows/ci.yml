@@ -5,8 +5,7 @@ on:
   push:
     branches: [main]       # merge to main -> full regression
   schedule:
-    - cron: "17 21 * * *"  # nightly (23:17 Israel) -> full regression incl. slow/data-changing tests;
-                           # off the hour and outside GitHub's busy hours, so the run is not delayed or dropped
+    - cron: "0 2 * * *"    # nightly -> full regression incl. slow/data-changing tests
   workflow_dispatch:
     inputs:
       marker:

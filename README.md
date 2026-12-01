@@ -8,7 +8,7 @@ pages/        one Page Object per page (+ base_page.py)
 tests/        test modules per page, conftest.py (fixtures, screenshot on failure)
 utilities/    config (.env), test data, API client, money helpers, report.py (HTML report customisation),
               bug_issues.py (bug bot), notify.py (nightly summary by e-mail)
-docs/         STP and STD (PDF), STD for Wallets / Cards / Bank Accounts (Excel)
+docs/         STP (PDF) and STD of all pages (Excel)
 .github/      CI workflow, CODEOWNERS, PR template, bug report issue template
 pytest.ini    markers, HTML report, screenshots and traces on failure
 ```
@@ -108,9 +108,8 @@ the bot's issues; Linked test = `Manual`.
 * Sign-up is **not** automated (per the instructor); the two test users are registered manually.
 
 ## Documents (`docs/`)
-* `DummyPay_STP_EN.pdf` - test plan.
-* `DummyPay_STD_EN.pdf` - test design.
-* `STD_Wallets_Cards_BankAccounts.xlsx` - test cases of the Wallets, Payment Cards and Bank Accounts pages.
+* `DummyPay_STP.pdf` - test plan.
+* `DummyPay_STD.xlsx` - test cases of every page (one sheet per page, automated and manual), with a summary sheet.
 
 ## GitHub setup (code review protection)
 1. Create the repo, push `main`, add team members under *Settings -> Collaborators*.
