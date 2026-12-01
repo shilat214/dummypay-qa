@@ -3,3 +3,4 @@ pytest-playwright>=0.5
 pytest-html>=4.1
 python-dotenv>=1.0
 requests>=2.31
+pytest-rerunfailures>=14.0

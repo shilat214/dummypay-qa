@@ -1,16 +1,21 @@
+import ast
 import json
 import os
 import re
+import subprocess
+from pathlib import Path
 
 import requests
 
-from utilities.report import ISSUE_LINK, KNOWN_BUGS_FILE
+from utilities.report import FAILURES_FILE, ISSUE_LINK, KNOWN_BUGS_FILE
 
 API = "https://api.github.com"
 BOT_LABEL = "bug-bot"
 TEST_ID = re.compile(r"<!-- test-id: (.+?) -->")
 XPASS_NOTE = "<!-- xpass -->"
 CODE = "`" * 3
+AUTO_LABEL = "auto-detected"
+RESULT_FILE = Path("reports/bot_result.json")
 
 
 # Sends one request to the GitHub API of this repository, with the workflow's token.
@@ -24,7 +29,7 @@ def github(method: str, path: str, **kwargs):
 # Creates the bot's labels if the repository does not have them yet.
 def ensure_labels():
     existing = {label["name"] for label in github("GET", "/labels", params={"per_page": 100})}
-    for name, color in ((BOT_LABEL, "7C5CBF"), ("needs-triage", "E0A800")):
+    for name, color in ((BOT_LABEL, "7C5CBF"), ("needs-triage", "E0A800"), (AUTO_LABEL, "D64545")):
         if name not in existing:
             github("POST", "/labels", json={"name": name, "color": color})
 
@@ -55,7 +60,7 @@ def summary(reason: str) -> str:
 
 
 # The body of a new issue: a Jira-style bug report; the human parts are left "to complete in triage".
-def issue_body(bug: dict, run_url: str) -> str:
+def issue_body(bug: dict, run_url: str, note: str = "marked xfail") -> str:
     todo = "_To complete in triage._"
     repo_url = run_url.split("/actions/")[0]
     test_url = f"{repo_url}/blob/{os.environ.get('GITHUB_SHA', 'main')}/{bug['test'].split('::')[0]}#L{bug['line']}"
@@ -94,12 +99,80 @@ Report, screenshots and traces of the run that found it: {run_url} (artifact "te
 {todo}
 
 ## Linked test
-[`{bug['test']}`]({test_url}) (marked xfail)
+[`{bug['test']}`]({test_url}) ({note})
 
 {TEST_ID.pattern.replace('(.+?)', test_key(bug['test']))}"""
 
 
-# Opens an issue for every new known bug and notes on its issue when a known bug seems fixed (XPASS).
+# Marks a test as a known bug: adds an xfail line with this reason above the test function. False if not found.
+def add_xfail(test: str, reason: str) -> bool:
+    path, name = Path(test.split("::")[0]), test_key(test).split("::")[-1]
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    for node in ast.walk(ast.parse("".join(lines))):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            first = min([d.lineno for d in node.decorator_list] + [node.lineno]) - 1
+            indent = lines[node.lineno - 1][:node.col_offset]
+            lines.insert(first, f"{indent}@pytest.mark.xfail(reason={json.dumps(reason)}, strict=True, raises=AssertionError)\n")
+            path.write_text("".join(lines), encoding="utf-8")
+            return True
+    return False
+
+
+# Runs one git command and stops the bot if it fails.
+def git(*args: str):
+    subprocess.run(["git", *args], check=True)
+
+
+# Commits the new xfail marks to a new branch and opens a pull request for a person to review in the morning.
+def open_pull_request(files: list[str], new_bugs: list[dict], run_url: str) -> str:
+    branch = f"bot/known-bugs-{os.environ.get('GITHUB_RUN_ID', 'local')}"
+    git("config", "user.name", "github-actions[bot]")
+    git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    git("switch", "-c", branch)
+    git("add", *files)
+    git("commit", "-m", "Bot: mark new failures of the nightly run as known bugs")
+    git("push", "origin", branch)
+    listed = "\n".join(f"- #{b['number']} {b['title']}{' (issue already existed)' if b['existing'] else ''}"
+                       for b in new_bugs if b["marked"])
+    body = (f"The nightly run found new failures. For each one the bot opened an issue (or used the test's open issue) "
+            f"and marked the test as a known bug (xfail), with the issue link in the reason:\n\n{listed}\n\n"
+            f"**Review:** merge if these are real bugs in the site. If a failure is a problem in the test, "
+            f"close this pull request and the issue.\n\n"
+            f"> A pull request opened by the bot does not start the checks: close and reopen it to run them.\n\n"
+            f"Run: {run_url}")
+    pull = github("POST", "/pulls", json={"title": "Bot: new failures of the nightly run marked as known bugs",
+                                          "head": branch, "base": os.environ.get("GITHUB_REF_NAME", "main"),
+                                          "body": body})
+    return pull["html_url"]
+
+
+# Documents every failed check: a new issue (or the test's open issue), an xfail mark, and a pull request with the marks.
+def document_failures(issues: dict, run_url: str) -> dict:
+    new_bugs, files = [], []
+    for failure in json.loads(FAILURES_FILE.read_text(encoding="utf-8")) if FAILURES_FILE.exists() else []:
+        key = test_key(failure["test"])
+        existing = issues.get(key)
+        if not failure["assertion"] or (existing and existing["state"] != "open"):
+            continue
+        note = ("not marked: a parametrized test, mark the failing case by hand" if failure["parametrized"]
+                else "marked xfail by the bot in a pull request")
+        issue = existing or github("POST", "/issues", json={
+            "title": f"{failure['page']}: {key.split('::')[-1]} fails",
+            "body": issue_body({**failure, "reason": "Found by the nightly run"}, run_url, note),
+            "labels": ["bug", BOT_LABEL, "needs-triage", AUTO_LABEL]})
+        issues[key] = issue
+        reason = f"Known bug found by the nightly run: {failure['actual'].splitlines()[0][:100]} {issue['html_url']}"
+        marked = not failure["parametrized"] and add_xfail(failure["test"], reason)
+        if marked:
+            files.append(failure["test"].split("::")[0])
+        new_bugs.append({"number": issue["number"], "title": issue["title"], "url": issue["html_url"],
+                         "marked": marked, "existing": bool(existing)})
+        print(f"Bug bot: {'reused' if existing else 'opened'} #{issue['number']} for the failure {key}")
+    pull_request = open_pull_request(sorted(set(files)), new_bugs, run_url) if files else None
+    return {"new_bugs": new_bugs, "pull_request": pull_request}
+
+
+# Opens an issue for every new known bug, notes when a known bug seems fixed (XPASS), and at night documents new failures.
 def main():
     if not os.environ.get("GITHUB_TOKEN") or not KNOWN_BUGS_FILE.exists():
         print("Bug bot: no GitHub token or no results - nothing to do.")
@@ -123,6 +196,8 @@ def main():
                 github("POST", f"/issues/{issue['number']}/comments", json={
                     "body": f"The test passed in {run_url} (XPASS) - the bug may be fixed. Please check and close.\n{XPASS_NOTE}"})
                 print(f"Bug bot: noted a possible fix on #{issue['number']}")
+    if os.environ.get("AUTO_MARK") == "true":
+        RESULT_FILE.write_text(json.dumps(document_failures(issues, run_url), indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
