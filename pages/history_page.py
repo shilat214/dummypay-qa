@@ -3,6 +3,8 @@ import re
 from playwright.sync_api import Locator, expect
 from pages.base_page import BasePage
 
+CURRENCY_SYMBOLS = {"ILS": "₪", "USD": "$", "EUR": "€", "GBP": "£"}
+
 
 class HistoryPage(BasePage):
     path = "/history"
@@ -53,7 +55,7 @@ class HistoryPage(BasePage):
     def next_button(self) -> Locator:
         return self.page.get_by_role("button", name="Next")
 
-     # Selects a transaction type and checks that only matching rows appear.
+    # Selects a transaction type in the type filter
     def choose_type(self, label: str):
         self.type_filter.click()
         self.page.get_by_role("option", name=label, exact=True).click()
@@ -67,6 +69,12 @@ class HistoryPage(BasePage):
         expect(other_types).to_have_count(0)
         expect(self.rows.first.or_(self.no_match)).to_be_visible()
 
+    # Waits until every shown row uses this currency (or "No matching transactions").
+    def expect_only_currency(self, currency: str):
+        symbol = CURRENCY_SYMBOLS[currency]
+        expect(self.rows.filter(has_not_text=symbol)).to_have_count(0)
+        expect(self.rows.first.or_(self.no_match)).to_be_visible()
+        
     # Selects a currency from the currency filter.
     def choose_currency(self, currency: str):
         self.currency_filter.click()
@@ -91,3 +99,7 @@ class HistoryPage(BasePage):
         amount = row.locator("span").last.inner_text()
         row.click()
         return amount.lstrip("−-")
+    # Finds the end date filter.
+    @property
+    def to_date(self) -> Locator:
+        return self.page.get_by_label("To date")

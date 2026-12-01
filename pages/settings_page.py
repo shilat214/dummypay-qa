@@ -3,9 +3,7 @@ import re
 
 from playwright.sync_api import Locator, expect
 
-
 from pages.base_page import BasePage
-
 
 CURRENCY_CODE = re.compile(r"^[A-Z]{3}\b")
 
@@ -46,13 +44,6 @@ class SettingsPage(BasePage):
     def change_button(self) -> Locator:
         return self.page.get_by_role("button", name="Change")
 
-
-    # The dialog that asks to confirm a currency change.
-    @property
-    def confirm_dialog(self) -> Locator:
-        return self.page.get_by_role("alertdialog")
-
-
     # Opens the page and waits until the name and currency arrived from the server.
     def open(self):
         super().open()
@@ -61,10 +52,10 @@ class SettingsPage(BasePage):
         return self
 
 
-    # Waits until the server answers a save request successfully (a reload before that cancels the save).
-    def _wait_for_save(self):
+    # Waits until the server answers the save request successfully (a reload before that cancels the save).
+    def _wait_for_save(self, method: str, path: str):
         return self.page.expect_response(
-            lambda r: "/rest/v1/" in r.url and r.request.method in ("POST", "PATCH", "PUT") and r.ok)
+            lambda r: r.request.method == method and path in r.url and r.ok)
 
 
     # Types a name and clicks Save, without waiting (for invalid names, where nothing is sent).
@@ -77,7 +68,7 @@ class SettingsPage(BasePage):
     # Types a valid name, clicks Save and waits until the server saved it.
     def save_name(self, name: str):
         self.display_name_input.fill(name)
-        with self._wait_for_save():
+        with self._wait_for_save("PATCH", "/rest/v1/profiles"):
             self.save_button.click()
         return self
 
@@ -102,7 +93,7 @@ class SettingsPage(BasePage):
 
     # Confirms the currency change and waits until the server saved it.
     def confirm_currency_change(self):
-        with self._wait_for_save():
+        with self._wait_for_save("POST", "/rest/v1/rpc/set_preferred_currency"):
             self.confirm_dialog.get_by_role("button", name="Confirm change").click()
         expect(self.confirm_dialog).to_be_hidden()
         return self

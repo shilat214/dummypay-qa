@@ -40,11 +40,6 @@ class SendMoneyPage(BasePage):
     def confirm_button(self) -> Locator:
         return self.page.get_by_role("button", name="Confirm & send")
 
-    # Returns the confirmation alert dialog locator.
-    @property
-    def confirm_dialog(self) -> Locator:
-        return self.page.get_by_role("alertdialog")
-
     # Returns the transfer summary container locator.
     @property
     def summary(self) -> Locator:
