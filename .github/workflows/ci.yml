@@ -80,9 +80,12 @@ jobs:
           retention-days: 14
 
   publish-report:
-    # The report of the latest run on main, as a web page (GitHub Pages).
+    # The report of the run that e-mails the team (nightly, or manual with send_email), as a web page (GitHub Pages).
+    # Merge runs do not publish, so the e-mail's button keeps showing the run that sent it.
     needs: tests
-    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.tests.result != 'cancelled'
+    if: >-
+      always() && github.ref == 'refs/heads/main' && needs.tests.result != 'cancelled' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.send_email))
     runs-on: ubuntu-latest
     permissions:
       pages: write

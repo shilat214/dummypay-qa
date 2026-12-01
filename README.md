@@ -52,8 +52,9 @@ python -m pytest --runxfail                  # run known-bug tests as normal tes
 
 Traces are kept for failed tests that use pytest-playwright's own `page` fixture (login and
 forgot-password pages): `test-results/`, open with `python -m playwright show-trace <trace.zip>`.
-In CI the report, screenshots and traces are uploaded as the `test-report` artifact, and the report of
-the latest run on `main` is published as a web page: https://shilat214.github.io/dummypay-qa/
+In CI the report, screenshots and traces are uploaded as the `test-report` artifact. The report of the
+nightly run (and of a manual run on `main` with *send_email*) is published as a web page:
+https://shilat214.github.io/dummypay-qa/
 
 ## Known bugs and GitHub Issues
 A test that finds a real bug in the site is kept and marked as a known bug:
