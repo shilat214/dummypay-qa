@@ -3,6 +3,7 @@ import json
 import os
 import re
 import smtplib
+from datetime import date
 from email.message import EmailMessage
 
 from utilities.bug_issues import RESULT_FILE
@@ -34,10 +35,11 @@ def run_facts() -> dict:
     }
 
 
-# The subject line: the run and whether everything passed.
+# The subject line: the run, its number and date (so every run is a new e-mail thread), and whether everything passed.
 def subject(facts: dict) -> str:
     result = "all checks passed" if not facts["failed"] else f"{facts['failed']} failed"
-    return f"DummyPay {facts['name']}: {result}"
+    number = os.environ.get("GITHUB_RUN_NUMBER", "")
+    return f"DummyPay {facts['name']} #{number} ({date.today():%d %b %Y}): {result}"
 
 
 # A short note on one bug the bot documented.
