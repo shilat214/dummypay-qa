@@ -46,7 +46,7 @@ class TestBankAccountsPositive:
 
         bank_page.add_account(BANK_HOLDER, BANK_NAME, account["country"], account["currency"], account["identifier"])
 
-        expect(bank_page.toast("Simulated bank account added.")).to_be_visible(timeout=20_000)
+        expect(bank_page.text("Simulated bank account added.")).to_be_visible(timeout=20_000)
         expect(bank_page.item_for(BANK_NAME, account["masked"])).to_contain_text(
             f"{BANK_HOLDER} · {account['country']} · {account['currency']}")
         after = api_user1.bank_accounts()
@@ -61,7 +61,7 @@ class TestBankAccountsPositive:
 
         bank_page.remove_account(BANK_NAME)
 
-        expect(bank_page.toast("Bank account removed.")).to_be_visible()
+        expect(bank_page.text("Bank account removed.")).to_be_visible()
         expect(bank_page.item_by_bank(BANK_NAME)).to_have_count(0)
         assert api_user1.bank_accounts() == [a for a in before if a["id"] != existing_account["id"]]
 

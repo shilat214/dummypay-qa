@@ -38,10 +38,6 @@ class BasePage:
     def text(self, message: str | re.Pattern) -> Locator:
         return self.page.get_by_text(message)
 
-    # A message (toast) shown on the page.
-    def toast(self, message: str) -> Locator:
-        return self.page.get_by_text(message)
-
     # Signs out through the account menu (pressing Enter works even when the menu opens near the screen edge).
     def sign_out(self):
         self.page.get_by_role("button", name="Account menu").first.click()
@@ -52,3 +48,8 @@ class BasePage:
     # Checks that the page has loaded (its heading is visible).
     def expect_loaded(self):
         expect(self.heading).to_be_visible()
+        
+    # The dialog that asks to confirm a currency change.
+    @property
+    def confirm_dialog(self) -> Locator:
+        return self.page.get_by_role("alertdialog")

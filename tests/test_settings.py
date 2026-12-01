@@ -2,7 +2,6 @@ import pytest
 from playwright.sync_api import expect
 from utilities import config
 
-
 pytestmark = pytest.mark.regression
 
 

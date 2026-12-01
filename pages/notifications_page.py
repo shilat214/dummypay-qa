@@ -45,5 +45,5 @@ class NotificationsPage(BasePage):
 
     @property
     def incoming_popup(self) -> Locator:
-        # Real-time toast/popup alert shown when an incoming payment arrives
+        # Real-time text/popup alert shown when an incoming payment arrives
         return self.page.get_by_test_id("incoming-payment")
