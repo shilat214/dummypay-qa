@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]       # merge to main -> full regression
   schedule:
-    - cron: "0 2 * * *"    # nightly -> full regression incl. slow/data-changing tests
+    - cron: "17 21 * * *"  # nightly (23:17 Israel) -> full regression incl. slow/data-changing tests;
+                           # off the hour and outside GitHub's busy hours, so the run is not delayed or dropped
   workflow_dispatch:
     inputs:
       marker:
@@ -68,14 +69,6 @@ jobs:
           AUTO_MARK: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: python -m utilities.bug_issues
 
-      - name: E-mail the summary and the report
-        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.send_email))
-        env:
-          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
-          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
-          MAIL_TO: ${{ secrets.MAIL_TO }}
-        run: python -m utilities.notify
-
       - name: Upload HTML report, screenshots and traces
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,3 +78,67 @@ jobs:
             reports/
             test-results/
           retention-days: 14
+
+  publish-report:
+    # The report of the latest run on main, as a web page (GitHub Pages).
+    needs: tests
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.tests.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-report
+          path: downloaded
+
+      - name: Put the report on the page
+        run: |
+          mkdir site
+          cp "$(find downloaded -name report.html | head -1)" site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  notify:
+    # E-mails the summary every night, and in a manual run when send_email is ticked (after the page is updated).
+    needs: [tests, publish-report]
+    if: always() && needs.tests.result != 'cancelled' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.send_email))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-report
+          path: downloaded
+
+      - name: Bring back the run's results
+        run: |
+          mkdir -p reports
+          find downloaded -maxdepth 2 \( -name '*.json' -o -name report.html \) -exec cp {} reports/ \;
+
+      - name: E-mail the summary with a link to the report
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          REPORT_URL: ${{ needs.publish-report.outputs.page_url }}
+        run: python -m utilities.notify
