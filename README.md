@@ -52,7 +52,8 @@ python -m pytest --runxfail                  # run known-bug tests as normal tes
 
 Traces are kept for failed tests that use pytest-playwright's own `page` fixture (login and
 forgot-password pages): `test-results/`, open with `python -m playwright show-trace <trace.zip>`.
-In CI the report, screenshots and traces are uploaded as the `test-report` artifact.
+In CI the report, screenshots and traces are uploaded as the `test-report` artifact, and the report of
+the latest run on `main` is published as a web page: https://shilat214.github.io/dummypay-qa/
 
 ## Known bugs and GitHub Issues
 A test that finds a real bug in the site is kept and marked as a known bug:
@@ -75,8 +76,9 @@ A test that finds a real bug in the site is kept and marked as a known bug:
 2. For every test that still fails on a check (`AssertionError`), the bot opens an issue (label `auto-detected`)
    and adds `@pytest.mark.xfail(reason="... <issue link>", strict=True, raises=AssertionError)` above the test.
 3. It commits the new marks to a branch `bot/known-bugs-<run>` and opens a pull request.
-4. A summary (totals, new bugs, the pull request) is e-mailed to the team, with the HTML report attached
-   (every night; in a manual run only when *send_email* is ticked).
+4. The report is published on GitHub Pages, and a summary (totals, new bugs, the pull request) is e-mailed
+   to the team with a button that opens the report (every night; in a manual run only when *send_email*
+   is ticked). In a manual run on another branch the page is not updated, so the report is attached instead.
 
 In the morning a person reviews the pull request: merge if the failures are real bugs in the site,
 close it (and the issue) if a failure is a problem in the test. An error or timeout in the test is not
@@ -121,3 +123,4 @@ the bot's issues; Linked test = `Manual`.
 6. E-mail: add the secrets `MAIL_USERNAME` (a Gmail address that sends the summary), `MAIL_PASSWORD`
    (a Gmail *app password* of that account, not its normal password) and `MAIL_TO` (the team's addresses,
    separated by commas). Without them the summary is skipped.
+7. Report page: *Settings -> Pages -> Build and deployment -> Source*: **GitHub Actions** (the repo must be public).
