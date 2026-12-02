@@ -83,41 +83,54 @@ jobs:
           retention-days: 14
 
   publish-report:
-    # Puts the run's report and screenshots on the report site, in a folder of its own: runs/<run number>/.
-    # Every run keeps its own report, so an old e-mail or issue still opens the run that sent it. PR runs do not publish.
+    # Puts the run's report on the report site (branch gh-pages) in a folder of its own, runs/<run number>/, so an old
+    # e-mail still opens its own run. The main address opens the last run. Keeps the last 30 runs; PR runs do not publish.
     needs: tests
     if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.tests.result != 'cancelled'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
-      page_url: ${{ steps.site.outputs.page_url }}
+      page_url: ${{ steps.publish.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: test-report
-          path: downloaded
+          path: ${{ runner.temp }}/downloaded
 
-      - name: Put the report and the screenshots in the run's folder
-        id: site
+      - name: Add the run to the report site and publish it
+        id: publish
+        env:
+          RUN: ${{ github.run_number }}
+          DOWNLOADED: ${{ runner.temp }}/downloaded
         run: |
-          run_dir="site/runs/${{ github.run_number }}"
-          mkdir -p "$run_dir"
-          cp "$(find downloaded -name report.html | head -1)" "$run_dir/index.html"
-          shots="$(find downloaded -type d -name shots | head -1)"
-          if [ -n "$shots" ]; then cp -r "$shots" "$run_dir/"; fi
-          echo "page_url=$PAGES_URL/runs/${{ github.run_number }}/" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin gh-pages; then git switch -C gh-pages FETCH_HEAD; else git switch --orphan gh-pages; fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name runs ! -name shots -exec rm -rf {} +
+          mkdir -p "runs/$RUN" shots
+          cp "$(find "$DOWNLOADED" -name report.html | head -1)" "runs/$RUN/index.html"
+          shots_dir="$(find "$DOWNLOADED" -type d -name shots | head -1)"
+          if [ -n "$shots_dir" ]; then cp "$shots_dir"/*.png shots/ 2>/dev/null || true; fi
+          ls -1 runs | sort -n | head -n -30 | while read -r old; do rm -rf "runs/$old"; done
+          echo "<meta http-equiv=\"refresh\" content=\"0; url=runs/$RUN/\">" > index.html
+          touch .nojekyll
+          # One commit only, so the branch does not grow with every run.
+          git checkout --orphan new-pages
+          git add -A
+          git commit -qm "Report site after run #$RUN"
+          git push -f origin new-pages:gh-pages
+          echo "page_url=$PAGES_URL/runs/$RUN/" >> "$GITHUB_OUTPUT"
 
-      - name: Point the site's main address to this run (only runs that e-mail the team)
-        if: github.event_name == 'schedule' || inputs.send_email
-        run: echo '<meta http-equiv="refresh" content="0; url=runs/${{ github.run_number }}/">' > site/index.html
-
-      - uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: site
-          keep_files: true
-          commit_message: "Report of run #${{ github.run_number }}"
+      - name: Wait until the page is online (so the e-mail's button works at once)
+        run: |
+          for i in $(seq 1 18); do
+            if curl -sfo /dev/null "${{ steps.publish.outputs.page_url }}"; then echo "Online"; exit 0; fi
+            sleep 10
+          done
+          echo "The page is not online yet; check Settings -> Pages (source: branch gh-pages)."
 
   notify:
     # E-mails the summary every night, and in a manual run when send_email is ticked (after the page is updated).

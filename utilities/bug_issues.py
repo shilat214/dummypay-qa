@@ -65,7 +65,8 @@ def attachments(test: str, run_url: str) -> str:
     if not run_page:
         return f"_To complete in triage._ (add a screenshot or a short video)\nThe run that found it: {run_url}"
     name = shot_name(test)
-    shot = f"![Screenshot]({run_page}/shots/{name})\n" if (SHOTS_DIR / name).exists() else ""
+    site = run_page.split("/runs/")[0]
+    shot = f"![Screenshot]({site}/shots/{name})\n" if (SHOTS_DIR / name).exists() else ""
     return f"{shot}Report of the run that found it: {run_page}/ (traces: {run_url}, artifact \"test-report\")"
 
 
