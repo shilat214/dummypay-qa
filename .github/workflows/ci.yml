@@ -26,6 +26,9 @@ concurrency:
   group: dummypay-tests
   cancel-in-progress: false
 
+env:
+  PAGES_URL: https://shilat214.github.io/dummypay-qa   # the report site (GitHub Pages, branch gh-pages)
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -66,6 +69,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AUTO_MARK: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          RUN_PAGE_URL: ${{ github.ref == 'refs/heads/main' && format('{0}/runs/{1}', env.PAGES_URL, github.run_number) || '' }}
         run: python -m utilities.bug_issues
 
       - name: Upload HTML report, screenshots and traces
@@ -79,38 +83,41 @@ jobs:
           retention-days: 14
 
   publish-report:
-    # The report of the run that e-mails the team (nightly, or manual with send_email), as a web page (GitHub Pages).
-    # Merge runs do not publish, so the e-mail's button keeps showing the run that sent it.
+    # Puts the run's report and screenshots on the report site, in a folder of its own: runs/<run number>/.
+    # Every run keeps its own report, so an old e-mail or issue still opens the run that sent it. PR runs do not publish.
     needs: tests
-    if: >-
-      always() && github.ref == 'refs/heads/main' && needs.tests.result != 'cancelled' &&
-      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.send_email))
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.tests.result != 'cancelled'
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      contents: write
     outputs:
-      page_url: ${{ steps.deploy.outputs.page_url }}
+      page_url: ${{ steps.site.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: test-report
           path: downloaded
 
-      - name: Put the report on the page
+      - name: Put the report and the screenshots in the run's folder
+        id: site
         run: |
-          mkdir site
-          cp "$(find downloaded -name report.html | head -1)" site/index.html
+          run_dir="site/runs/${{ github.run_number }}"
+          mkdir -p "$run_dir"
+          cp "$(find downloaded -name report.html | head -1)" "$run_dir/index.html"
+          shots="$(find downloaded -type d -name shots | head -1)"
+          if [ -n "$shots" ]; then cp -r "$shots" "$run_dir/"; fi
+          echo "page_url=$PAGES_URL/runs/${{ github.run_number }}/" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Point the site's main address to this run (only runs that e-mail the team)
+        if: github.event_name == 'schedule' || inputs.send_email
+        run: echo '<meta http-equiv="refresh" content="0; url=runs/${{ github.run_number }}/">' > site/index.html
+
+      - uses: peaceiris/actions-gh-pages@v4
         with:
-          path: site
-
-      - id: deploy
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: site
+          keep_files: true
+          commit_message: "Report of run #${{ github.run_number }}"
 
   notify:
     # E-mails the summary every night, and in a manual run when send_email is ticked (after the page is updated).

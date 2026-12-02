@@ -14,6 +14,7 @@ from utilities.config import BASE_URL
 KNOWN_BUGS_FILE = Path("reports/known_bugs.json")
 FAILURES_FILE = Path("reports/failures.json")
 SUMMARY_FILE = Path("reports/summary.json")
+SHOTS_DIR = Path("reports/shots")
 ISSUE_LINK = re.compile(r"https://github\.com/\S+/issues/\d+")
 
 COLORS = {"passed": "#2E9E5B", "failed": "#D64545", "error": "#8E2C2C", "xfailed": "#7C5CBF", "skipped": "#E0A800"}
@@ -51,6 +52,11 @@ STYLE = """
   .dp-bar { display: flex; height: 10px; width: 160px; border-radius: 5px; overflow: hidden; background: #EEF1F6; }
 </style>
 """
+
+
+# The file name of a test's screenshot: the test id with only safe characters.
+def shot_name(test: str) -> str:
+    return re.sub(r"[^\w.-]+", "_", test) + ".png"
 
 
 # Names the page a test belongs to from its file name (tests/test_bank_accounts.py -> Bank Accounts).
