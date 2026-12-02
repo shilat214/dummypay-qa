@@ -3,7 +3,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 from utilities.data import unknown_email
-from utilities.api_base import send_funds
+from utilities.api_base import DummyPayApi
 
 class TestSendMoneyPositive:
     pytestmark = pytest.mark.positive
@@ -42,7 +42,7 @@ class TestSendMoneyPositive:
         sender_before = api_user1.wallets()
         recipient_before = api_user2.wallets()
         last_before = api_user1.latest_transaction()
-        quote, result = send_funds(api_user1, user2_email.lower())
+        quote, result = api_user1.send_funds(user2_email.lower())
         txn = api_user1.latest_transaction()
         assert txn["id"] != (last_before or {}).get("id")
         assert txn["direction"] == "sent"
