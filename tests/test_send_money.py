@@ -1,10 +1,11 @@
+
 import re
 import pytest
 from playwright.sync_api import expect
-
 from utilities.data import unknown_email
+from utilities.transaction_api import send_funds
+from pages.send_money_page import SendMoneyPage
 
-pytestmark = pytest.mark.regression
 
 
 class TestSendMoneyPositive:
@@ -44,7 +45,7 @@ class TestSendMoneyPositive:
         sender_before = api_user1.wallets()
         recipient_before = api_user2.wallets()
         last_before = api_user1.latest_transaction()
-        quote, result = api_user1.send_funds(user2_email.lower())
+        quote, result = send_funds(api_user1, user2_email.lower())
         txn = api_user1.latest_transaction()
         assert txn["id"] != (last_before or {}).get("id")
         assert txn["direction"] == "sent"
@@ -53,7 +54,7 @@ class TestSendMoneyPositive:
 
         send_ccy = txn["sending_currency"]
         recv_ccy = txn["receiving_currency"]
-
+        
         assert send_ccy == quote["sending_currency"]
         assert recv_ccy == quote["receiving_currency"]
 
@@ -99,9 +100,9 @@ class TestSendMoneyNegative:
 
     # Verifies entering an amount above the highest available balance is rejected.
     def test_amount_above_balance_is_rejected(self, send_page, user2_email, api_user1):
-        wallets = api_user1.wallets()
-        highest_balance_minor = max(wallets.values(), default=0)
-        above_balance_amount = (highest_balance_minor // 100) + 10
-        send_page.find_recipient(user2_email).continue_to_amount()
-        send_page.enter_amount_and_review(str(above_balance_amount))
-        expect(send_page.text(re.compile(r"You only have .+ available\."))).to_be_visible()
+      wallets = api_user1.wallets()
+      highest_balance_minor = max(wallets.values(), default=0)
+      above_balance_amount = (highest_balance_minor // 100) + 10
+      send_page.find_recipient(user2_email).continue_to_amount()
+      send_page.enter_amount_and_review(str(above_balance_amount))
+      expect(send_page.text(re.compile(r"You only have .+ available\."))).to_be_visible()
