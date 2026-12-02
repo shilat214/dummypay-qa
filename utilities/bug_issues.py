@@ -7,7 +7,7 @@ from pathlib import Path
 
 import requests
 
-from utilities.report import FAILURES_FILE, ISSUE_LINK, KNOWN_BUGS_FILE
+from utilities.report import FAILURES_FILE, ISSUE_LINK, KNOWN_BUGS_FILE, SHOTS_DIR, shot_name
 
 API = "https://api.github.com"
 BOT_LABEL = "bug-bot"
@@ -59,6 +59,16 @@ def summary(reason: str) -> str:
     return re.sub(r"^known bug:\s*", "", text, flags=re.IGNORECASE)
 
 
+# The screenshot and the report of this run on the report site, when the run publishes them there.
+def attachments(test: str, run_url: str) -> str:
+    run_page = os.environ.get("RUN_PAGE_URL", "").rstrip("/")
+    if not run_page:
+        return f"_To complete in triage._ (add a screenshot or a short video)\nThe run that found it: {run_url}"
+    name = shot_name(test)
+    shot = f"![Screenshot]({run_page}/shots/{name})\n" if (SHOTS_DIR / name).exists() else ""
+    return f"{shot}Report of the run that found it: {run_page}/ (traces: {run_url}, artifact \"test-report\")"
+
+
 # The body of a new issue: a Jira-style bug report; the human parts are left "to complete in triage".
 def issue_body(bug: dict, run_url: str, note: str = "marked xfail") -> str:
     todo = "_To complete in triage._"
@@ -89,8 +99,7 @@ def issue_body(bug: dict, run_url: str, note: str = "marked xfail") -> str:
 {CODE}
 
 ## Attachments
-{todo} (add a screenshot or a short video)
-Report, screenshots and traces of the run that found it: {run_url} (artifact "test-report")
+{attachments(bug['test'], run_url)}
 
 ## Root cause
 {todo}

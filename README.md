@@ -48,13 +48,14 @@ python -m pytest --runxfail                  # run known-bug tests as normal tes
 * summary: donut chart, totals and a table per page (tests, passed, failed, known bugs, skipped);
 * a **Description** column (the comment above each test) and a **Bug** column with a link to
   the GitHub issue of each known bug;
-* a screenshot for every failed test.
+* a screenshot for every failed test and every known bug.
 
 Traces are kept for failed tests that use pytest-playwright's own `page` fixture (login and
 forgot-password pages): `test-results/`, open with `python -m playwright show-trace <trace.zip>`.
-In CI the report, screenshots and traces are uploaded as the `test-report` artifact. The report of the
-nightly run (and of a manual run on `main` with *send_email*) is published as a web page:
-https://shilat214.github.io/dummypay-qa/
+In CI the report, screenshots and traces are uploaded as the `test-report` artifact. Every run on `main`
+(not PR runs) also publishes its report and screenshots in a folder of its own on the report site,
+`https://shilat214.github.io/dummypay-qa/runs/<run number>/`, so an old e-mail or issue still opens its own run.
+The main address https://shilat214.github.io/dummypay-qa/ opens the last run that e-mailed the team.
 
 ## Known bugs and GitHub Issues
 A test that finds a real bug in the site is kept and marked as a known bug:
@@ -75,9 +76,9 @@ A test that finds a real bug in the site is kept and marked as a known bug:
 **Nightly: new failures are documented automatically.** In the nightly run (and a manual run):
 1. Every failed test is run once more (`--reruns 1`), so a flaky test that passes on the second try is not a bug.
 2. For every test that still fails on a check (`AssertionError`), the bot opens an issue (label `auto-detected`)
-   and adds `@pytest.mark.xfail(reason="... <issue link>", strict=True, raises=AssertionError)` above the test.
+   with the screenshot of the failure, and adds `@pytest.mark.xfail(reason="... <issue link>", strict=True, raises=AssertionError)` above the test.
 3. It commits the new marks to a branch `bot/known-bugs-<run>` and opens a pull request.
-4. The report is published on GitHub Pages, and a summary (totals, new bugs, the pull request) is e-mailed
+4. The report is published on the report site (GitHub Pages), and a summary (totals, new bugs, the pull request) is e-mailed
    to the team with a button that opens the report (every night; in a manual run only when *send_email*
    is ticked). In a manual run on another branch the page is not updated, so the report is attached instead.
 
@@ -87,7 +88,7 @@ marked; a failing case of a parametrized test gets an issue but is marked by han
 A pull request opened by the bot does not start the checks: close and reopen it to run them.
 
 **Triage** (the person who owns the page): complete Priority, Severity, Finding type, steps,
-root cause, suggested fix and a screenshot, remove `needs-triage`, and add the issue link to the
+root cause and suggested fix (the bot already added the screenshot), remove `needs-triage`, and add the issue link to the
 test's `reason`.
 
 **Manual bugs** (found without a test): *Issues -> New issue -> Bug report* - the same fields as
@@ -123,4 +124,5 @@ the bot's issues; Linked test = `Manual`.
 6. E-mail: add the secrets `MAIL_USERNAME` (a Gmail address that sends the summary), `MAIL_PASSWORD`
    (a Gmail *app password* of that account, not its normal password) and `MAIL_TO` (the team's addresses,
    separated by commas). Without them the summary is skipped.
-7. Report page: *Settings -> Pages -> Build and deployment -> Source*: **GitHub Actions** (the repo must be public).
+7. Report site: *Settings -> Pages -> Build and deployment -> Source*: **Deploy from a branch**, branch `gh-pages`,
+   folder `/ (root)` (the repo must be public). The branch is created by the first run on `main`.
