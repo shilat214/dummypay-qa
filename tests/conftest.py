@@ -173,6 +173,7 @@ def settings_page(user1_page):
 
 
 # Takes a screenshot when a test fails or hits its known bug: into the HTML report, and as a file for the bug bot.
+# The accounts' e-mail addresses are covered, because the screenshots are published on the report site.
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
@@ -182,8 +183,9 @@ def pytest_runtest_makereport(item, call):
     page = next((item.funcargs[n] for n in ("user1_page", "user2_page", "page") if n in item.funcargs), None)
     if page is None:
         return
+    hidden = [page.get_by_text(email) for email in (config.USER1_EMAIL, config.USER2_EMAIL) if email]
     try:
-        png = page.screenshot()
+        png = page.screenshot(mask=hidden + [page.locator("input[type=email]")])
     except Exception:
         return
     SHOTS_DIR.mkdir(parents=True, exist_ok=True)
