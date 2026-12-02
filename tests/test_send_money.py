@@ -3,10 +3,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 from utilities.data import unknown_email
-from utilities.transaction_api import send_funds
-from pages.send_money_page import SendMoneyPage
-
-
+from utilities.api_base import send_funds
 
 class TestSendMoneyPositive:
     pytestmark = pytest.mark.positive
