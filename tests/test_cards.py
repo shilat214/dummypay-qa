@@ -1,5 +1,6 @@
-from datetime import date
 import re
+from datetime import date
+
 import pytest
 from playwright.sync_api import expect
 
@@ -47,7 +48,7 @@ class TestCardsPositive:
 
         cards_page.add_card(card["name"], card["number"], card["expiry"], card["cvv"])
 
-        expect(cards_page.toast("Simulated card added.")).to_be_visible(timeout=20_000)
+        expect(cards_page.text("Simulated card added.")).to_be_visible(timeout=20_000)
         item = cards_page.item_by_last4(card["last4"])
         expect(item).to_contain_text(card["brand"])
         expect(item).to_contain_text(f"•••• •••• •••• {card['last4']}")
@@ -64,7 +65,7 @@ class TestCardsPositive:
 
         cards_page.remove_card(existing_card["last_four_digits"])
 
-        expect(cards_page.toast("Card removed.")).to_be_visible()
+        expect(cards_page.text("Card removed.")).to_be_visible()
         expect(cards_page.item_by_last4(existing_card["last_four_digits"])).to_have_count(0)
         assert api_user1.cards() == [c for c in before if c["id"] != existing_card["id"]]
 

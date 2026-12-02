@@ -1,5 +1,8 @@
 import base64
+
 import pytest
+from playwright.sync_api import expect
+
 from pages.bank_accounts_page import BankAccountsPage
 from pages.cards_page import CardsPage
 from pages.dashboard_page import DashboardPage
@@ -13,8 +16,7 @@ from pages.wallets_page import WalletsPage
 from utilities import config
 from utilities.api_base import DummyPayApi
 from utilities.data import BANK_NAME, TEST_CARD_LAST4
-
-from playwright.sync_api import expect
+from utilities.report import SHOTS_DIR, shot_name
 
 expect.set_options(timeout=10_000)
 VIEWPORT = {"width": 1920, "height": 1080}
@@ -45,6 +47,7 @@ def _login_and_store(browser, base_url, email, password, name):
 @pytest.fixture(scope="session")
 def user1_state(browser, base_url):
     return _login_and_store(browser, base_url, config.USER1_EMAIL, config.USER1_PASSWORD, "user1")
+
 
 # The saved session of user 2 (signs in once per run).
 @pytest.fixture(scope="session")
@@ -169,19 +172,24 @@ def settings_page(user1_page):
     return SettingsPage(user1_page).open()
 
 
-# Adds a screenshot of the page to the HTML report when a test fails.
+# Takes a screenshot when a test fails or hits its known bug: into the HTML report, and as a file for the bug bot.
+# The accounts' e-mail addresses are covered, because the screenshots are published on the report site.
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    if report.when != "call" or not report.failed:
+    if report.when != "call" or not (report.failed or hasattr(report, "wasxfail")):
         return
-    html = item.config.pluginmanager.getplugin("html")
     page = next((item.funcargs[n] for n in ("user1_page", "user2_page", "page") if n in item.funcargs), None)
-    if html is None or page is None:
+    if page is None:
         return
+    hidden = [page.get_by_text(email) for email in (config.USER1_EMAIL, config.USER2_EMAIL) if email]
     try:
-        shot = base64.b64encode(page.screenshot()).decode()
-        report.extras = getattr(report, "extras", []) + [html.extras.png(shot, "Screenshot at failure")]
+        png = page.screenshot(mask=hidden + [page.locator("input[type=email]")])
     except Exception:
-        pass
+        return
+    SHOTS_DIR.mkdir(parents=True, exist_ok=True)
+    (SHOTS_DIR / shot_name(item.nodeid)).write_bytes(png)
+    html = item.config.pluginmanager.getplugin("html")
+    if html is not None:
+        report.extras = getattr(report, "extras", []) + [html.extras.png(base64.b64encode(png).decode(), "Screenshot")]

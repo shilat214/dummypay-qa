@@ -11,15 +11,23 @@ on:
       marker:
         description: "pytest -m expression (e.g. smoke, regression, nightly)"
         default: "regression"
+      send_email:
+        description: "E-mail the summary and the report to the team"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
-  issues: write            # the bug bot opens a GitHub issue for every new known bug (xfail)
+  contents: write          # the bug bot pushes a branch with the new xfail marks
+  issues: write            # the bug bot opens a GitHub issue for every new bug
+  pull-requests: write     # the bug bot opens a pull request with the new xfail marks
 
 concurrency:
   # Tests share two real accounts on the live site -> never run two suites at once.
   group: dummypay-tests
   cancel-in-progress: false
+
+env:
+  PAGES_URL: https://shilat214.github.io/dummypay-qa   # the report site (GitHub Pages, branch gh-pages)
 
 jobs:
   tests:
@@ -54,12 +62,14 @@ jobs:
           else echo "marker=regression and not nightly" >> "$GITHUB_OUTPUT"; fi
 
       - name: Run tests
-        run: python -m pytest -m "${{ steps.select.outputs.marker }}"
+        run: python -m pytest -m "${{ steps.select.outputs.marker }}" --reruns 1
 
-      - name: Open GitHub issues for new known bugs
+      - name: Open GitHub issues for new bugs (at night also mark them xfail in a pull request)
         if: always() && github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTO_MARK: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          RUN_PAGE_URL: ${{ github.ref == 'refs/heads/main' && format('{0}/runs/{1}', env.PAGES_URL, github.run_number) || '' }}
         run: python -m utilities.bug_issues
 
       - name: Upload HTML report, screenshots and traces
@@ -71,3 +81,86 @@ jobs:
             reports/
             test-results/
           retention-days: 14
+
+  publish-report:
+    # Puts the run's report on the report site (branch gh-pages) in a folder of its own, runs/<run number>/, so an old
+    # e-mail still opens its own run. The main address opens the last run. Keeps the last 30 runs; PR runs do not publish.
+    needs: tests
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.tests.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      page_url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-report
+          path: ${{ runner.temp }}/downloaded
+
+      - name: Add the run to the report site and publish it
+        id: publish
+        env:
+          RUN: ${{ github.run_number }}
+          DOWNLOADED: ${{ runner.temp }}/downloaded
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin gh-pages; then git switch -C gh-pages FETCH_HEAD; else git switch --orphan gh-pages; fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name runs ! -name shots -exec rm -rf {} +
+          mkdir -p "runs/$RUN" shots
+          cp "$(find "$DOWNLOADED" -name report.html | head -1)" "runs/$RUN/index.html"
+          shots_dir="$(find "$DOWNLOADED" -type d -name shots | head -1)"
+          if [ -n "$shots_dir" ]; then cp "$shots_dir"/*.png shots/ 2>/dev/null || true; fi
+          ls -1 runs | sort -n | head -n -30 | while read -r old; do rm -rf "runs/$old"; done
+          echo "<meta http-equiv=\"refresh\" content=\"0; url=runs/$RUN/\">" > index.html
+          touch .nojekyll
+          # One commit only, so the branch does not grow with every run.
+          git checkout --orphan new-pages
+          git add -A
+          git commit -qm "Report site after run #$RUN"
+          git push -f origin new-pages:gh-pages
+          echo "page_url=$PAGES_URL/runs/$RUN/" >> "$GITHUB_OUTPUT"
+
+      - name: Wait until the page is online (so the e-mail's button works at once)
+        run: |
+          for i in $(seq 1 18); do
+            if curl -sfo /dev/null "${{ steps.publish.outputs.page_url }}"; then echo "Online"; exit 0; fi
+            sleep 10
+          done
+          echo "The page is not online yet; check Settings -> Pages (source: branch gh-pages)."
+
+  notify:
+    # E-mails the summary every night, and in a manual run when send_email is ticked (after the page is updated).
+    needs: [tests, publish-report]
+    if: always() && needs.tests.result != 'cancelled' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.send_email))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-report
+          path: downloaded
+
+      - name: Bring back the run's results
+        run: |
+          mkdir -p reports
+          find downloaded -maxdepth 2 \( -name '*.json' -o -name report.html \) -exec cp {} reports/ \;
+
+      - name: E-mail the summary with a link to the report
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          REPORT_URL: ${{ needs.publish-report.outputs.page_url }}
+        run: python -m utilities.notify

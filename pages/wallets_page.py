@@ -79,12 +79,12 @@ class WalletsPage(BasePage):
     # An error message shown in the conversion preview.
     def preview_error(self, message: str) -> Locator:
         return self.preview.get_by_text(message)
-    
+
     # All error messages shown in the conversion preview (from the browser or from the server).
     @property
     def preview_errors(self) -> Locator:
         return self.preview.get_by_role("alert")
-    
+
     # Swaps the "From" and "To" currencies.
     def swap(self):
         self.preview.get_by_role("button", name="Swap").click()
@@ -115,4 +115,3 @@ class WalletsPage(BasePage):
     # One currency in an open currency list.
     def currency_option(self, code: str) -> Locator:
         return self.page.get_by_role("option", name=code, exact=True)
-

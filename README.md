@@ -6,9 +6,9 @@ Final project for the QA Automation course. Target: https://dummypay.vercel.app/
 ```
 pages/        one Page Object per page (+ base_page.py)
 tests/        test modules per page, conftest.py (fixtures, screenshot on failure)
-utilities/    config (.env), test data, reusable flows, API client, money helpers,
-              report.py (HTML report customisation), bug_issues.py (bug bot)
-docs/         STP and STD (PDF), STD for Wallets / Cards / Bank Accounts (Excel)
+utilities/    config (.env), test data, API client, money helpers, report.py (HTML report customisation),
+              bug_issues.py (bug bot), notify.py (nightly summary by e-mail)
+docs/         STP (PDF) and STD of all pages (Excel)
 .github/      CI workflow, CODEOWNERS, PR template, bug report issue template
 pytest.ini    markers, HTML report, screenshots and traces on failure
 ```
@@ -48,11 +48,15 @@ python -m pytest --runxfail                  # run known-bug tests as normal tes
 * summary: donut chart, totals and a table per page (tests, passed, failed, known bugs, skipped);
 * a **Description** column (the comment above each test) and a **Bug** column with a link to
   the GitHub issue of each known bug;
-* a screenshot for every failed test.
+* a screenshot for every failed test and every known bug.
 
 Traces are kept for failed tests that use pytest-playwright's own `page` fixture (login and
 forgot-password pages): `test-results/`, open with `python -m playwright show-trace <trace.zip>`.
-In CI the report, screenshots and traces are uploaded as the `test-report` artifact.
+In CI the report, screenshots and traces are uploaded as the `test-report` artifact. Every run on `main`
+(not PR runs) also publishes its report and screenshots in a folder of its own on the report site,
+`https://shilat214.github.io/dummypay-qa/runs/<run number>/`, so an old e-mail still opens its own run
+(the last 30 runs are kept). The main address https://shilat214.github.io/dummypay-qa/ opens the last run.
+The test accounts' e-mail addresses are hidden in the screenshots and in the error texts, because the site is public.
 
 ## Known bugs and GitHub Issues
 A test that finds a real bug in the site is kept and marked as a known bug:
@@ -70,8 +74,22 @@ A test that finds a real bug in the site is kept and marked as a known bug:
   or by a hidden `<!-- test-id: ... -->` line in the issue (one issue per test, also for parametrized tests);
 * when a known-bug test starts to pass, it comments on the issue that the bug may be fixed.
 
+**Nightly: new failures are documented automatically.** In the nightly run (and a manual run):
+1. Every failed test is run once more (`--reruns 1`), so a flaky test that passes on the second try is not a bug.
+2. For every test that still fails on a check (`AssertionError`), the bot opens an issue (label `auto-detected`)
+   with the screenshot of the failure, and adds `@pytest.mark.xfail(reason="... <issue link>", strict=True, raises=AssertionError)` above the test.
+3. It commits the new marks to a branch `bot/known-bugs-<run>` and opens a pull request.
+4. The report is published on the report site (GitHub Pages), and a summary (totals, new bugs, the pull request) is e-mailed
+   to the team with a button that opens the report (every night; in a manual run only when *send_email*
+   is ticked). In a manual run on another branch the page is not updated, so the report is attached instead.
+
+In the morning a person reviews the pull request: merge if the failures are real bugs in the site,
+close it (and the issue) if a failure is a problem in the test. An error or timeout in the test is not
+marked; a failing case of a parametrized test gets an issue but is marked by hand.
+A pull request opened by the bot does not start the checks: close and reopen it to run them.
+
 **Triage** (the person who owns the page): complete Priority, Severity, Finding type, steps,
-root cause, suggested fix and a screenshot, remove `needs-triage`, and add the issue link to the
+root cause and suggested fix (the bot already added the screenshot), remove `needs-triage`, and add the issue link to the
 test's `reason`.
 
 **Manual bugs** (found without a test): *Issues -> New issue -> Bug report* - the same fields as
@@ -92,9 +110,8 @@ the bot's issues; Linked test = `Manual`.
 * Sign-up is **not** automated (per the instructor); the two test users are registered manually.
 
 ## Documents (`docs/`)
-* `DummyPay_STP_EN.pdf` - test plan.
-* `DummyPay_STD_EN.pdf` - test design.
-* `STD_Wallets_Cards_BankAccounts.xlsx` - test cases of the Wallets, Payment Cards and Bank Accounts pages.
+* `DummyPay_STP.pdf` - test plan.
+* `DummyPay_STD.xlsx` - test cases of every page (one sheet per page, automated and manual), with a summary sheet.
 
 ## GitHub setup (code review protection)
 1. Create the repo, push `main`, add team members under *Settings -> Collaborators*.
@@ -103,4 +120,10 @@ the bot's issues; Linked test = `Manual`.
 3. Edit `.github/CODEOWNERS` with the real usernames.
 4. *Settings -> Secrets and variables -> Actions*: add `USER1_EMAIL`, `USER1_PASSWORD`, `USER2_EMAIL`, `USER2_PASSWORD`.
    The public API key from the assignment is used by default (override with `DUMMYPAY_ANON_KEY` if needed).
-   The bug bot uses the built-in `GITHUB_TOKEN` (the workflow has `issues: write`).
+   The bug bot uses the built-in `GITHUB_TOKEN` (the workflow has `contents`, `issues` and `pull-requests: write`).
+5. *Settings -> Actions -> General -> Workflow permissions*: tick **Allow GitHub Actions to create and approve pull requests**.
+6. E-mail: add the secrets `MAIL_USERNAME` (a Gmail address that sends the summary), `MAIL_PASSWORD`
+   (a Gmail *app password* of that account, not its normal password) and `MAIL_TO` (the team's addresses,
+   separated by commas). Without them the summary is skipped.
+7. Report site: *Settings -> Pages -> Build and deployment -> Source*: **Deploy from a branch**, branch `gh-pages`,
+   folder `/ (root)` (the repo must be public). The branch is created by the first run on `main`.

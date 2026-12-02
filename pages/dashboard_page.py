@@ -1,6 +1,8 @@
 
 import re
+
 from playwright.sync_api import Locator
+
 from pages.base_page import BasePage
 
 
