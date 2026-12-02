@@ -48,7 +48,7 @@ python -m pytest --runxfail                  # run known-bug tests as normal tes
 * summary: donut chart, totals and a table per page (tests, passed, failed, known bugs, skipped);
 * a **Description** column (the comment above each test) and a **Bug** column with a link to
   the GitHub issue of each known bug;
-* a screenshot for every failed test and every known bug.
+* a screenshot for every failed test (the bug bot also adds the screenshot of a known bug to its GitHub issue).
 
 Traces are kept for failed tests that use pytest-playwright's own `page` fixture (login and
 forgot-password pages): `test-results/`, open with `python -m playwright show-trace <trace.zip>`.
