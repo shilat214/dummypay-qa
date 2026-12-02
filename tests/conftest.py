@@ -172,7 +172,8 @@ def settings_page(user1_page):
     return SettingsPage(user1_page).open()
 
 
-# Takes a screenshot when a test fails or hits its known bug: into the HTML report, and as a file for the bug bot.
+# Takes a screenshot when a test fails or hits its known bug, as a file for the bug bot's issue;
+# a failed test also gets it in the HTML report.
 # The accounts' e-mail addresses are covered, because the screenshots are published on the report site.
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
@@ -191,5 +192,5 @@ def pytest_runtest_makereport(item, call):
     SHOTS_DIR.mkdir(parents=True, exist_ok=True)
     (SHOTS_DIR / shot_name(item.nodeid)).write_bytes(png)
     html = item.config.pluginmanager.getplugin("html")
-    if html is not None:
-        report.extras = getattr(report, "extras", []) + [html.extras.png(base64.b64encode(png).decode(), "Screenshot")]
+    if html is not None and report.failed:
+        report.extras = getattr(report, "extras", []) + [html.extras.png(base64.b64encode(png).decode(), "Screenshot at failure")]
