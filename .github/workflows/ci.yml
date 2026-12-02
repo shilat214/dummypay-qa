@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]       # merge to main -> full regression
   schedule:
-    - cron: "0 2 * * *"    # nightly -> full regression incl. slow/data-changing tests
+    - cron: "37 21 * * *"  # nightly at 21:37 UTC (23:37 Israel) -> full regression incl. slow/data-changing tests
   workflow_dispatch:
     inputs:
       marker:
