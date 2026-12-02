@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from utilities.config import BASE_URL
+from utilities.config import BASE_URL, USER1_EMAIL, USER2_EMAIL
 
 KNOWN_BUGS_FILE = Path("reports/known_bugs.json")
 FAILURES_FILE = Path("reports/failures.json")
@@ -59,6 +59,14 @@ def shot_name(test: str) -> str:
     return re.sub(r"[^\w.-]+", "_", test) + ".png"
 
 
+# Hides the test accounts' e-mail addresses in a text, because the report and the issues are public.
+def hide_emails(text: str) -> str:
+    for email in (USER1_EMAIL, USER2_EMAIL):
+        if email:
+            text = text.replace(email, "<test account e-mail>")
+    return text
+
+
 # Names the page a test belongs to from its file name (tests/test_bank_accounts.py -> Bank Accounts).
 def page_of(nodeid: str) -> str:
     name = nodeid.split("::")[0].rsplit("/", 1)[-1].removeprefix("test_").removesuffix(".py")
@@ -85,10 +93,15 @@ def pytest_configure(config):
 
 
 # Adds to the report the comment above the test (its description) and whether it is parametrized (browser not counted).
+# Also hides the accounts' e-mail addresses in the error text.
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
+    if report.longrepr is not None and not isinstance(report.longrepr, tuple):
+        text = str(report.longrepr)
+        if hide_emails(text) != text:
+            report.longrepr = hide_emails(text)
     comment = inspect.getcomments(item.function) or ""
     report.description = comment.strip().lstrip("#").strip()
     callspec = getattr(item, "callspec", None)
