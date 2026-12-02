@@ -1,7 +1,7 @@
 import pytest
 from playwright.sync_api import expect
-from utilities import config
 
+from utilities import config
 
 pytestmark = pytest.mark.regression
 
@@ -18,6 +18,7 @@ def restore_profile(settings_page):
     if settings_page.current_currency() != currency:
         settings_page.change_currency(currency).confirm_currency_change()
 
+
 class TestSettingsPositive:
     pytestmark = pytest.mark.positive
 
@@ -25,7 +26,6 @@ class TestSettingsPositive:
     @pytest.mark.smoke
     def test_profile_shows_account_details(self, settings_page):
         settings_page.expect_loaded()
-
 
         for field in ("User ID", "Email", "Display name", "Registered", "Preferred currency"):
             expect(settings_page.profile).to_contain_text(field)
@@ -38,9 +38,7 @@ class TestSettingsPositive:
         original = settings_page.display_name_input.input_value()
         new_name = "QA Check" if original == "QA Test" else "QA Test"
 
-
         settings_page.save_name(new_name)
-
 
         settings_page.page.reload()
         expect(settings_page.display_name_input).to_have_value(new_name)
@@ -51,9 +49,7 @@ class TestSettingsPositive:
         expect(settings_page.change_button).to_be_visible()
         new_currency = settings_page.different_currency()
 
-
         settings_page.change_currency(new_currency).confirm_currency_change()
-
 
         settings_page.page.reload()
         expect(settings_page.currency_select).to_contain_text(new_currency)
@@ -62,11 +58,9 @@ class TestSettingsPositive:
     def test_changing_currency_asks_for_confirmation_and_can_be_cancelled(self, settings_page):
         original = settings_page.current_currency()
 
-
         settings_page.change_currency(settings_page.different_currency())
         expect(settings_page.confirm_dialog).to_contain_text("no funds are added")
         settings_page.cancel_currency_change()
-
 
         expect(settings_page.confirm_dialog).to_be_hidden()
         settings_page.page.reload()
@@ -84,16 +78,13 @@ class TestSettingsNegative:
     def test_invalid_name_length(self, settings_page, name, error):
         settings_page.rename(name)
 
-
         expect(settings_page.text(error)).to_be_visible()
 
     # Checks that the Save button is disabled until the name is edited.
     def test_save_is_disabled_until_the_name_is_edited(self, settings_page):
         expect(settings_page.save_button).to_be_disabled()
 
-
         settings_page.display_name_input.fill("QA New")
-
 
         expect(settings_page.save_button).to_be_enabled()
 
@@ -102,6 +93,5 @@ class TestSettingsNegative:
     @pytest.mark.parametrize("name", ["12345", "..", "A123"])
     def test_name_without_two_letters(self, settings_page, name):
         settings_page.display_name_input.fill(name)
-
 
         expect(settings_page.save_button).to_be_disabled()

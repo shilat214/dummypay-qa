@@ -28,7 +28,6 @@ def _expect_rejected(bank_page, api, holder, bank, country, currency, identifier
 class TestBankAccountsPositive:
     pytestmark = pytest.mark.positive
 
-    
     # The page shows exactly the accounts stored on the server.
     @pytest.mark.smoke
     def test_page_shows_all_server_accounts(self, bank_page, api_user1, existing_account):
@@ -46,7 +45,7 @@ class TestBankAccountsPositive:
 
         bank_page.add_account(BANK_HOLDER, BANK_NAME, account["country"], account["currency"], account["identifier"])
 
-        expect(bank_page.toast("Simulated bank account added.")).to_be_visible(timeout=20_000)
+        expect(bank_page.text("Simulated bank account added.")).to_be_visible(timeout=20_000)
         expect(bank_page.item_for(BANK_NAME, account["masked"])).to_contain_text(
             f"{BANK_HOLDER} · {account['country']} · {account['currency']}")
         after = api_user1.bank_accounts()
@@ -61,7 +60,7 @@ class TestBankAccountsPositive:
 
         bank_page.remove_account(BANK_NAME)
 
-        expect(bank_page.toast("Bank account removed.")).to_be_visible()
+        expect(bank_page.text("Bank account removed.")).to_be_visible()
         expect(bank_page.item_by_bank(BANK_NAME)).to_have_count(0)
         assert api_user1.bank_accounts() == [a for a in before if a["id"] != existing_account["id"]]
 
@@ -76,18 +75,17 @@ class TestBankAccountsPositive:
 
         expect(bank_page.dialog).to_be_hidden()
         assert api_user1.bank_accounts() == before
-        
+
 
 class TestBankAccountsNegative:
     pytestmark = pytest.mark.negative
-    
+
     # Adding an account that is already saved is rejected (known bug: the site saves it again).
     @pytest.mark.xfail(reason="Known bug: the same bank account can be added twice https://github.com/shilat214/dummypay-qa/issues/21", strict=True, raises=AssertionError)
     def test_same_account_twice(self, bank_page, api_user1, existing_account):
         _expect_rejected(bank_page, api_user1, BANK_HOLDER, BANK_NAME, "United States", "USD", US_ACCOUNT_NUMBER,
                          re.compile("already", re.IGNORECASE))
 
-   
     # An invalid IBAN or account number is rejected.
     @pytest.mark.parametrize(("country", "currency", "identifier", "message"), [
         ("United Kingdom", "GBP", IBAN_GB_BAD_CHECKSUM, "IBAN is not valid (checksum failed)."),

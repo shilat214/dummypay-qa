@@ -1,8 +1,10 @@
 
 import re
+from datetime import date
+
 import pytest
 from playwright.sync_api import expect
-from datetime import date, timedelta
+
 pytestmark = pytest.mark.regression
 
 
@@ -30,7 +32,8 @@ class TestHistoryPositive:
         amount = history_page.open_first_transaction()
         expect(history_page.detail).to_contain_text("Sent")
         expect(history_page.detail).to_contain_text(amount)
-    # Checks that filtering by transaction type displays only Sent or Received transactions, according to the selected filter.  
+
+    # Checks that filtering by transaction type displays only Sent or Received transactions, according to the selected filter.
     @pytest.mark.parametrize("type_name", ["Sent", "Received"])
     def test_filter_by_type(self, history_page, type_name):
         history_page.choose_type(type_name)
@@ -41,6 +44,7 @@ class TestHistoryPositive:
     def test_filter_by_currency(self, history_page, currency):
         history_page.choose_currency(currency)
         expect(history_page.currency_filter).to_contain_text(currency)
+        history_page.expect_only_currency(currency)
 
     # Checks that Clear resets the currency filter (known bug).
     @pytest.mark.xfail(
@@ -60,14 +64,16 @@ class TestHistoryNegative:
 
     # Checks that selecting a future date is not allowed.
     @pytest.mark.xfail(
-        reason="BUG-HIS-02: Future date selection is allowed",
+        reason="BUG-HIS-02: Future dates can be selected. "
+            "https://github.com/shilat214/dummypay-qa/issues/49",
         strict=True,
         raises=AssertionError
-     )
+    )
     def test_future_date_cannot_be_selected(self, history_page):
-        tomorrow = (date.today() + timedelta(days=1)).isoformat()
-        history_page.from_date.fill(tomorrow)
-        assert history_page.from_date.input_value() != tomorrow
+        today = date.today().isoformat()
+        expect(history_page.from_date).to_have_attribute("max", today)
+        expect(history_page.to_date).to_have_attribute("max", today)
+
     # Checks that a user who is not logged in is redirected to Login.
     def test_history_requires_login(self, page):
         page.goto("/history")

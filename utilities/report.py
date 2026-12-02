@@ -9,15 +9,19 @@ from pathlib import Path
 
 import pytest
 
-from utilities.config import BASE_URL
+from utilities.config import BASE_URL, USER1_EMAIL, USER2_EMAIL
 
 KNOWN_BUGS_FILE = Path("reports/known_bugs.json")
+FAILURES_FILE = Path("reports/failures.json")
+SUMMARY_FILE = Path("reports/summary.json")
+SHOTS_DIR = Path("reports/shots")
 ISSUE_LINK = re.compile(r"https://github\.com/\S+/issues/\d+")
 
 COLORS = {"passed": "#2E9E5B", "failed": "#D64545", "error": "#8E2C2C", "xfailed": "#7C5CBF", "skipped": "#E0A800"}
 LABELS = {"passed": "Passed", "failed": "Failed", "error": "Errors", "xfailed": "Known bugs (xfail)", "skipped": "Skipped"}
 results = defaultdict(Counter)
 known_bugs = []
+failures = []
 started = time.time()
 
 STYLE = """
@@ -50,6 +54,19 @@ STYLE = """
 """
 
 
+# The file name of a test's screenshot: the test id with only safe characters.
+def shot_name(test: str) -> str:
+    return re.sub(r"[^\w.-]+", "_", test) + ".png"
+
+
+# Hides the test accounts' e-mail addresses in a text, because the report and the issues are public.
+def hide_emails(text: str) -> str:
+    for email in (USER1_EMAIL, USER2_EMAIL):
+        if email:
+            text = text.replace(email, "<test account e-mail>")
+    return text
+
+
 # Names the page a test belongs to from its file name (tests/test_bank_accounts.py -> Bank Accounts).
 def page_of(nodeid: str) -> str:
     name = nodeid.split("::")[0].rsplit("/", 1)[-1].removeprefix("test_").removesuffix(".py")
@@ -75,16 +92,26 @@ def pytest_configure(config):
     }
 
 
-# Adds the comment written above the test function to its report, to show it as a description.
+# Adds to the report the comment above the test (its description) and whether it is parametrized (browser not counted).
+# Also hides the accounts' e-mail addresses in the error text.
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
+    report = outcome.get_result()
+    if report.longrepr is not None and not isinstance(report.longrepr, tuple):
+        text = str(report.longrepr)
+        if hide_emails(text) != text:
+            report.longrepr = hide_emails(text)
     comment = inspect.getcomments(item.function) or ""
-    outcome.get_result().description = comment.strip().lstrip("#").strip()
+    report.description = comment.strip().lstrip("#").strip()
+    callspec = getattr(item, "callspec", None)
+    report.parametrized = bool(callspec and set(callspec.params) - {"browser_name"})
 
 
 # Counts the result of every test per page.
 def pytest_runtest_logreport(report):
+    if report.outcome == "rerun":
+        return
     page = page_of(report.nodeid)
     if hasattr(report, "wasxfail"):
         if report.when == "call" or report.skipped:
@@ -95,25 +122,41 @@ def pytest_runtest_logreport(report):
         remember_known_bug(report, page)
     elif report.when == "call":
         results[page][report.outcome] += 1
+        if report.failed:
+            remember_failure(report, page)
     elif report.when == "setup" and report.outcome != "passed":
         results[page]["error" if report.failed else "skipped"] += 1
 
 
+# The error lines of a failed test (the lines that start with "E"), without Playwright's long call log.
+def error_text(report) -> str:
+    lines = [line[1:].strip() for line in report.longreprtext.splitlines() if line.startswith("E ")]
+    return "\n".join(lines).split("\nCall log:")[0]
+
+
 # Remembers a known-bug (xfail) result, so the bug bot can open a GitHub issue for it.
 def remember_known_bug(report, page):
-    error_lines = [line[1:].strip() for line in report.longreprtext.splitlines() if line.startswith("E ")]
-    actual = "\n".join(error_lines).split("\nCall log:")[0]
     reason = getattr(report, "wasxfail", "") or report.longreprtext.removeprefix("[XPASS(strict)]").strip()
     expected = re.sub(r"\s*\(known bug:.*\)\.?$", ".", getattr(report, "description", ""), flags=re.IGNORECASE)
     known_bugs.append({"test": report.nodeid, "page": page, "outcome": "xfailed" if report.skipped else "xpassed",
-                       "reason": reason, "expected": expected,                     
-                       "actual": actual, "line": report.location[1] + 1})
+                       "reason": reason, "expected": expected,
+                       "actual": error_text(report), "line": report.location[1] + 1})
 
 
-# Saves the known-bug results of this run for the bug bot (reports/known_bugs.json).
+# Remembers a new failure, so the bug bot can document it; only a failed check (AssertionError) can be a bug in the site.
+def remember_failure(report, page):
+    failures.append({"test": report.nodeid, "page": page, "expected": getattr(report, "description", ""),
+                     "actual": error_text(report), "line": report.location[1] + 1,
+                     "assertion": report.longreprtext.rstrip().endswith("AssertionError"),
+                     "parametrized": getattr(report, "parametrized", False)})
+
+
+# Saves the results of this run for the bug bot and the chat summary (known bugs, new failures, totals).
 def pytest_sessionfinish(session):
     KNOWN_BUGS_FILE.parent.mkdir(exist_ok=True)
     KNOWN_BUGS_FILE.write_text(json.dumps(known_bugs, indent=2), encoding="utf-8")
+    FAILURES_FILE.write_text(json.dumps(failures, indent=2), encoding="utf-8")
+    SUMMARY_FILE.write_text(json.dumps(sum(results.values(), Counter()), indent=2), encoding="utf-8")
 
 
 # Adds "Description" and "Bug" columns to the results table and removes the empty "Links" column.
