@@ -54,8 +54,9 @@ Traces are kept for failed tests that use pytest-playwright's own `page` fixture
 forgot-password pages): `test-results/`, open with `python -m playwright show-trace <trace.zip>`.
 In CI the report, screenshots and traces are uploaded as the `test-report` artifact. Every run on `main`
 (not PR runs) also publishes its report and screenshots in a folder of its own on the report site,
-`https://shilat214.github.io/dummypay-qa/runs/<run number>/`, so an old e-mail or issue still opens its own run.
-The main address https://shilat214.github.io/dummypay-qa/ opens the last run that e-mailed the team.
+`https://shilat214.github.io/dummypay-qa/runs/<run number>/`, so an old e-mail still opens its own run
+(the last 30 runs are kept). The main address https://shilat214.github.io/dummypay-qa/ opens the last run.
+The test accounts' e-mail addresses are hidden in the screenshots and in the error texts, because the site is public.
 
 ## Known bugs and GitHub Issues
 A test that finds a real bug in the site is kept and marked as a known bug:
