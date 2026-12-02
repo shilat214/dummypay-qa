@@ -6,6 +6,8 @@ from playwright.sync_api import expect
 from utilities.data import unknown_email
 from utilities.api_base import DummyPayApi
 
+pytestmark = pytest.mark.regression
+
 class TestSendMoneyPositive:
     pytestmark = pytest.mark.positive
 
